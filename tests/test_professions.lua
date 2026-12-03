@@ -131,6 +131,43 @@ do
     cf:UpdateCommunitiesTabs()
     check(ptab:IsShown() and ptab._points[1][2] == tab, "shown under the GuildSpy tab")
 
+    -- The gap follows the guild tabs' chain (#120): Blizzard's 20 px, or a
+    -- skin's (EllesmereUI -10, ElvUI -1); a last tab hung from anything but
+    -- another guild tab keeps 20.
+    local function gaps() return tab._points[1][5], ptab._points[1][5] end
+    local function chain(y)
+        cf.RosterTab:SetPoint("TOPLEFT", cf.ChatTab, "BOTTOMLEFT", 0, y)
+        cf.GuildBenefitsTab:SetPoint("TOPLEFT", cf.RosterTab, "BOTTOMLEFT", 0, y)
+        cf.GuildInfoTab:SetPoint("TOPLEFT", cf.GuildBenefitsTab, "BOTTOMLEFT", 0, y)
+    end
+    chain(-20); cf:UpdateCommunitiesTabs()
+    local a, b = gaps()
+    check(a == -20 and b == -20, "Blizzard's chain: both tabs 20 px down")
+    chain(-10); cf:UpdateCommunitiesTabs()
+    a, b = gaps()
+    check(a == -10 and b == -10, "EllesmereUI's tightened chain: both at -10")
+    chain(-1); cf:UpdateCommunitiesTabs()
+    a, b = gaps()
+    check(a == -1 and b == -1, "ElvUI's chain: both at -1")
+    cf.GuildInfoTab:ClearAllPoints()
+    cf.GuildInfoTab:SetPoint("TOPLEFT", cf, "TOPRIGHT", 1, -1)
+    cf:UpdateCommunitiesTabs()
+    a, b = gaps()
+    check(a == -20 and b == -20, "a last tab hung from the window: 20 px")
+    -- A skin hooked after us re-chains after we read it, as ElvUI does on
+    -- every UpdateCommunitiesTabs: a frame later, ours follow.
+    local skinGap
+    hooksecurefunc(cf, "UpdateCommunitiesTabs", function() if skinGap then chain(skinGap) end end)
+    chain(-20); skinGap = -1
+    cf:UpdateCommunitiesTabs()
+    a = gaps()
+    eq(a, -20, "(a skin after us: read before it re-chains)")
+    WoW.advance(0)
+    a, b = gaps()
+    check(a == -1 and b == -1, "...and followed a frame later")
+    skinGap = nil
+    chain(-20); cf:UpdateCommunitiesTabs(); WoW.advance(0)
+
     -- Opened in combat in an instance before any list was read (#121): the
     -- member info is a secret table. No error, and a word instead of a list.
     WoW.clubSecret = "member"
