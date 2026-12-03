@@ -184,7 +184,9 @@ local function isGuid(v) return type(v) == "string" and v:find("^Player%-") ~= n
 function API.GuildKey()
     if not IsInGuild() then return nil end
     local name = GetGuildInfo("player")
-    if type(name) ~= "string" or name == "" then return nil end
+    -- Unmeasured in combat in an instance, where C_Club goes secret (#121):
+    -- a secret name passes type() and throws on the comparison.
+    if API.IsSecret(name) or type(name) ~= "string" or name == "" then return nil end
     return name, name
 end
 

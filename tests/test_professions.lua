@@ -245,4 +245,44 @@ do
     check(ptab:IsShown(), "...the tab is back")
 end
 
+-- A /reload between pulls (#122 review): the panel reads the club before the
+-- scanner's first scan gives it a key, then the fight starts. The list is the
+-- same guild's (by its live name), so it stays.
+do
+    local G = { name = "Parse Partout", realm = "Forever", myRank = 1, ranks = { "Guild Master", "Officer", "Member" },
+                members = { { name = "Ann Lee", rank = 2, level = 30, class = "WARRIOR", online = true,
+                              guid = "Player-1-00000002", note = "" } },
+                events = {}, eventNames = true, motd = "", canViewOfficerNote = false, clubId = 7,
+                club = { info("Player-1-00000002", "Ann Lee", ALCH, HERB) } }
+    loadAddon({ setup = function() WoW.guild = G end })
+    WoW.fire("PLAYER_LOGIN")
+    local UI, T = GuildSpy.UI, GuildSpy._test.UI
+    communitiesFrame()
+    WoW.fire("ADDON_LOADED", "Blizzard_Communities")
+    UI.ptab._scripts.OnClick(UI.ptab)
+    local prof = T.professions()
+    eq(select(2, GuildSpy.Scanner.Current()), nil, "(the scanner has no key yet)")
+    eq(#prof.elements, 2, "the panel reads the club before the first scan")
+    WoW.clubSecret = "list"
+    WoW.fire("GUILD_ROSTER_UPDATE", false); WoW.advance(25)
+    eq(select(2, GuildSpy.Scanner.Current()), "Parse Partout", "(the first scan gives it the guild's key)")
+    UI.RefreshProfessions()
+    eq(#prof.elements, 2, "secret after the first scan: the same guild's list stays")
+    check(not prof.empty:IsShown(), "...with no message")
+    WoW.clubSecret = nil
+
+    -- The guild's name, read during the fight: unmeasured there, so a secret
+    -- one is "no guild known", never a comparison.
+    -- A real secret string answers type() == "string" (#79), which the kit's
+    -- proxy can't: type answers that for it here, as test_scanner does.
+    local name, secret, realType = G.name, WoW.Secret("guild name"), type
+    G.name = secret
+    rawset(_G, "type", function(v) if rawequal(v, secret) then return "string" end return realType(v) end)
+    local ok, key = WoW.rawpcall(GuildSpy.API.GuildKey)
+    rawset(_G, "type", realType)
+    G.name = name
+    check(ok, "a secret guild name: no error")
+    check(ok and rawequal(key, nil), "...and no key (never the secret itself)")
+end
+
 done("test_professions")
