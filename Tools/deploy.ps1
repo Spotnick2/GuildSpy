@@ -48,7 +48,7 @@ function Deploy-Probe {
     # its parameters first, without running it.
     $fpParams = (Get-Command -Name $fpDeploy -ErrorAction SilentlyContinue).Parameters
     if (-not ($fpParams -and $fpParams.ContainsKey("Module"))) {
-        Write-Error "the ForeverProbe checkout at $ForeverProbe predates deploy.ps1 -Module (ForeverProbe#47): pull it, then deploy again. Nothing was deployed."
+        Write-Error "the ForeverProbe checkout at $ForeverProbe predates deploy.ps1 -Module (ForeverProbe#47): pull it, then deploy again. Stopped before deploying ForeverProbe or GuildSpyProbe."
         exit 1
     }
     # ForeverProbe's -Module (#118): the host, then the module after checking
