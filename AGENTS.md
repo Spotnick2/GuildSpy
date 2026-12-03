@@ -13,8 +13,10 @@ Repository-specific additions:
 
 - Post every pull-request review and follow-up review on the PR, then link the posted review in the
   final response.
-- Match `MEASURED_ON_BUILD` in `Compat.lua` to
-  `C:\Projects\WoW\References\Forever\api\forever-api-<version>.<build>.md`. Runtime measurements live in
+- The API reference is the highest build in `C:\Projects\WoW\References\Forever\api\`
+  (`forever-api-<version>.<build>.md`). A new build with the same Interface is a diff, checked
+  centrally; only an Interface bump is the full re-check (`.claude/skills/client-update`). Nothing
+  in the addon records or announces the build it was checked on (#117). Runtime measurements live in
   `docs/FOREVER-PROBE.md`; addon-agnostic Forever findings live in the canonical
   `C:\Projects\WoW\References\Docs\PORTING-TBC-TO-FOREVER.md`.
 - For an adversarial second opinion on a plan or a risky diff, use `/codex-consult`
@@ -57,8 +59,8 @@ recording fakes instead) → `Compat.lua` → `Glass.lua` → `Roster.lua` → `
 `GuildSpy.lua`. `Bindings.xml` isn't in the TOC: the
 client finds it by name (the package check names it).
 
-- **`Compat.lua`**: `GuildSpy.API`, the only route to client APIs that moved or may be absent, and
-  `MEASURED_ON_BUILD`. **The only place that will know a guild tuple's positions.** Nothing is
+- **`Compat.lua`**: `GuildSpy.API`, the only route to client APIs that moved or may be absent.
+  **The only place that will know a guild tuple's positions.** Nothing is
   injected into `_G`.
 - **`Glass.lua`**: `GuildSpy.Glass = LibStub("LibGlass-1.0"):New()`, this addon's instance of the
   embedded glass material (`Libs\LibGlass-1.0`, a `.pkgmeta` external, gitignored). Material changes

@@ -66,8 +66,7 @@ local function slash(msg)
     elseif cmd == "rebaseline" then
         GuildSpy.Scanner.Rebaseline()
     elseif cmd == "version" then
-        say(API.AddOnVersion(ADDON) .. " on client " .. tostring(API.ClientBuild())
-            .. " (measured on " .. GuildSpy.MEASURED_ON_BUILD .. ")")
+        say(API.AddOnVersion(ADDON) .. " on client " .. tostring(API.ClientBuild()))
     else
         say("commands:")
         for _, h in ipairs(GuildSpy.HELP) do print("  " .. h[1] .. " - " .. h[2]) end
@@ -80,18 +79,10 @@ SlashCmdList.GUILDSPY = slash
 
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("ADDON_LOADED")
-frame:RegisterEvent("PLAYER_LOGIN")
 frame:SetScript("OnEvent", function(self, event, name)
     if event == "ADDON_LOADED" and name == ADDON then
         initDB()
         self:UnregisterEvent("ADDON_LOADED")
-    elseif event == "PLAYER_LOGIN" then
-        -- A build other than the one the notes describe: the guild shapes may have moved.
-        local build = API.ClientBuild()
-        if build and build ~= GuildSpy.MEASURED_ON_BUILD then
-            say("client " .. build .. " is not the build GuildSpy was measured on ("
-                .. GuildSpy.MEASURED_ON_BUILD .. ").")
-        end
     end
 end)
 

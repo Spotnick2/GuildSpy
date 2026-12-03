@@ -88,13 +88,16 @@ WoW.fire("PLAYER_LOGIN")
 WoW.fire("GUILD_ROSTER_UPDATE", true)
 eq(GuildSpyDB.probeLog, nil, "no login timeline is kept any more")
 
--- The build check: quiet on the measured build, one line on another.
-loadAddon()
-WoW.fire("PLAYER_LOGIN")
-eq(#WoW.chat, 0, "no build warning on the measured build")
-loadAddon({ setup = function() WoW.build = { "1.60.1", "70999", "", 16001 } end })
-WoW.fire("PLAYER_LOGIN")
-check(WoW.chat[1] and WoW.chat[1]:find("70999", 1, true), "a different build is named at login")
+-- No build check (#117): nothing is said at login, whatever the build.
+for _, build in ipairs({ "71037", "70999" }) do
+    loadAddon({ setup = function() WoW.build = { "1.60.1", build, "", 16001 } end })
+    WoW.fire("PLAYER_LOGIN")
+    eq(#WoW.chat, 0, "nothing said at login on build " .. build)
+end
+-- /gspy version still names the running client, for a bug report.
+WoW.slash("/gspy version")
+check(WoW.chat[1] and WoW.chat[1]:find("on client 1.60.1.70999", 1, true), "/gspy version names the client build")
+check(not WoW.chat[1]:find("measured", 1, true), "...and no measured-on build")
 
 -- Glass.MEDIA points into the embedded copy, where the packager puts it.
 eq(GuildSpy.Glass.MEDIA, "Interface\\AddOns\\GuildSpy\\Libs\\LibGlass-1.0\\Media\\", "MEDIA is the embedded copy's")
