@@ -101,6 +101,21 @@ function Roster.Apply(state, scan, now, opts)
     local oldRanks, newRanks = state.ranks or {}, scan.ranks
     state.formers = state.formers or {}
 
+    -- Records saved before noteSeenAt / onoteSeenAt (#123 reviews): seeded once,
+    -- for every saved member, in this scan or kept through a missing one, before
+    -- this scan moves anything. Every scan read public notes then, so the
+    -- member's last observation. An officer note was last read at the guild's last
+    -- officer-readable scan (onoteBaselineAt), but never after the member was
+    -- last seen.
+    for _, prev in pairs(state.members) do
+        local last = prev.seenAt or prevObs
+        if prev.note ~= nil and prev.noteSeenAt == nil then prev.noteSeenAt = last end
+        if prev.onote ~= nil and prev.onoteSeenAt == nil then
+            local base = state.onoteBaselineAt or last
+            prev.onoteSeenAt = (base and last) and math.min(base, last) or base
+        end
+    end
+
     local function add(e)
         e.lo = e.lo or prevObs
         e.hi = e.hi or now
@@ -137,15 +152,6 @@ function Roster.Apply(state, scan, now, opts)
             end
             state.members[guid] = record(cur, now)
         else
-            -- A record saved before noteSeenAt / onoteSeenAt (#123 review): seed
-            -- them from what it has, before this scan can move anything. Every
-            -- scan read public notes then, so the member's last observation; an
-            -- officer note was last read at the guild's last officer-readable
-            -- scan (onoteBaselineAt, updated after this loop).
-            if prev.note ~= nil and prev.noteSeenAt == nil then prev.noteSeenAt = prev.seenAt or prevObs end
-            if prev.onote ~= nil and prev.onoteSeenAt == nil then
-                prev.onoteSeenAt = state.onoteBaselineAt or prevObs
-            end
             -- Back after one missing scan: never gone.
             prev.missingSince, prev.missingAfter = nil, nil
             -- Their rank was lost to a structure change while they were missing:

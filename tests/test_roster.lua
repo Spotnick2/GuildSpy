@@ -214,6 +214,33 @@ ev = Roster.Apply(lo2, scan(om("B"), { canViewOfficer = true }), T0 + 660)
 eq(byKind(ev, "ONOTE") and byKind(ev, "ONOTE").lo, T0,
     "a legacy officer note: the edit starts at the last officer-readable scan")
 
+-- A legacy member missing from the first scan after the upgrade (kept by the
+-- departure rule), back on the next with a changed officer note: seeded too.
+local function xy(x)
+    local t = { Y = m("Yu Zi", 3, 30, { onote = "" }) }
+    if x then t.X = m("Xi Yu", 3, 30, { onote = x }) end
+    return t
+end
+local lm = legacy((function()
+    local st = {}
+    Roster.Apply(st, scan(xy("A"), { canViewOfficer = true }), T0)
+    return st
+end)())
+Roster.Apply(lm, scan(xy(nil), { canViewOfficer = true }), T0 + 600)   -- X missing once
+check(lm.members.X and lm.members.X.missingSince, "(X is kept through one missing scan)")
+ev = Roster.Apply(lm, scan(xy("B"), { canViewOfficer = true }), T0 + 660)
+eq(byKind(ev, "ONOTE") and byKind(ev, "ONOTE").lo, T0, "a legacy member missing once: the edit starts at its last reading")
+-- Never after the member was last seen: an officer scan that missed them
+-- moved onoteBaselineAt past their last observation before the upgrade.
+local lb = legacy((function()
+    local st = {}
+    Roster.Apply(st, scan(xy("A"), { canViewOfficer = true }), T0)
+    return st
+end)())
+lb.onoteBaselineAt = T0 + 300
+ev = Roster.Apply(lb, scan(xy("B"), { canViewOfficer = true }), T0 + 660)
+eq(byKind(ev, "ONOTE") and byKind(ev, "ONOTE").lo, T0, "...bounded by the member's last observation")
+
 -- Back after a long absence: only with proof of the absence.
 local r = {}
 local away = function(hours) return { R = m("Rae Sun", 4, 30, { online = false, lastOnlineHours = hours }) } end
