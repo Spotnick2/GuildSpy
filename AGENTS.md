@@ -164,7 +164,8 @@ No build step. The Lua 5.1 toolchain is at `C:\Program Files (x86)\Lua\5.1\` (`l
 
 ```
 pwsh Tools/deploy.ps1
-pwsh Tools/deploy.ps1 -Probe        # ...and GuildSpyProbe (ForeverProbe's checkout first)
+pwsh Tools/deploy.ps1 -Probe        # ...and GuildSpyProbe, through ForeverProbe's deploy.ps1 -Module
+                                    #    (checked, globals linted, TOC stamped with ## X-FP-Commit)
 pwsh Tools/deploy.ps1 -ProbeOnly    # just GuildSpyProbe
 pwsh Tools/deploy.ps1 -AddOnsPath "D:\...\_classic_beta_\Interface\AddOns"
 ```
