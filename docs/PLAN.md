@@ -57,7 +57,7 @@ Pure logic separated from the WoW shell (Gnomesweeper's `Guild.lua`/`Social.lua`
 | File | Role |
 |---|---|
 | `Compat.lua` | `GuildSpy.API`: roster row → named struct (the only place that knows tuple positions, explicit indices, never `#`), `C_GuildInfo` wrappers, `Fail()`. Never `_G`. |
-| `Glass.lua` | `GuildSpy.Glass = LibStub("LibGlass-1.0"):New()` |
+| `Glass.lua` | `GuildSpy.Glass`, built at `ADDON_LOADED`: Glass UI's suite preset when followed, else Pearl (#75) |
 | `Roster.lua` | **pure**: `Snapshot(...)`, `Diff(old, new, opts) -> events[]`, rank reconciliation. |
 | `Patterns.lua` | **pure**: patterns from localized `ERR_GUILD_*` (escape magic chars, anchor, `%s`/`%1$s` → `(.+)`); `ParseSystem(msg)`. |
 | `EventLog.lua` | **pure** matcher over rows read by the shell: `{kind, p1, p2, rank, y, m, d, h}` → age interval. |

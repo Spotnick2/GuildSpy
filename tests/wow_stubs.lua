@@ -158,7 +158,11 @@ local function fakeLib(major)
 end
 function WoW.fakeLibs(stub)
     setmetatable(stub, { __call = function(self, major, silent)
-        return fakeLib(major) or self:GetLibrary(major, silent)
+        -- Not `fake or GetLibrary(...)`: that keeps only the first value, and
+        -- the real LibStub also returns the library's MINOR (Glass.lua reads it).
+        local fake = fakeLib(major)
+        if fake then return fake end
+        return self:GetLibrary(major, silent)
     end })
 end
 function WoW.newLDB()
