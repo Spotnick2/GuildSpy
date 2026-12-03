@@ -58,6 +58,9 @@ local function strOrNil(v) return v == nil or type(v) == "string" end
 -- is dropped (the next complete scan is a fresh baseline), unreadable log and
 -- former entries are dropped. A damaged file must never stop the addon.
 local function validGuild(gs)
+    -- Written only until #119; read since (the legacy note times): a damaged
+    -- one is forgotten, and the next officer-readable scan sets it again.
+    if not numOrNil(gs.onoteBaselineAt) then gs.onoteBaselineAt = nil end
     if type(gs.members) ~= "table" or (gs.observedAt ~= nil and type(gs.observedAt) ~= "number") then
         gs.members, gs.observedAt = nil, nil
     else

@@ -187,6 +187,33 @@ check(ok, "a damaged snapshot doesn't error")
 check(chatHas("now watching Other Guild"), "...it is rebuilt as a baseline")
 eq(#GuildSpyDB.guilds["Other Guild"].log, 1, "...unreadable log entries dropped, the good one kept")
 
+-- A damaged onoteBaselineAt in an otherwise good snapshot (#123 review): the
+-- legacy note times read it now. Forgotten on load, never a Lua error, and
+-- the snapshot isn't rebuilt for it. On a character that can't view officer
+-- notes, so no scan sets it again: only the load check clears it.
+do
+    local O = newGuild()
+    O.name = "Odd Guild"
+    local saved = {}
+    for _, mm in ipairs(O.members) do
+        saved[mm.guid] = { name = mm.name, rank = mm.rank, level = mm.level, class = mm.class, note = "",
+                           onote = mm.onote or "", online = true, seenAt = 1790000000, lastSeenAt = 1790000000 }
+    end
+    local odd = { version = 1, guilds = { ["Odd Guild"] = { observedAt = 1790000000, ranks = O.ranks, members = saved,
+        log = {}, formers = {}, motd = O.motd, onoteBaselineAt = { "not a time" } } } }
+    WoW.chat = {}
+    loadAddon({ db = odd, setup = function() WoW.guild = O end })
+    WoW.fire("PLAYER_LOGIN")
+    WoW.fire("GUILD_MOTD", O.motd)
+    WoW.fire("GUILD_ROSTER_UPDATE", false)
+    for _ = 1, 3 do WoW.fire("GUILD_EVENT_LOG_UPDATE") end
+    local okOdd, err = WoW.rawpcall(WoW.advance, 10)
+    check(okOdd, "a damaged onoteBaselineAt doesn't error: " .. tostring(err))
+    check(not chatHas("now watching Odd Guild"), "...the snapshot isn't rebuilt for it")
+    check(GuildSpyDB.guilds["Odd Guild"].observedAt > 1790000000, "...the scan goes through")
+    eq(GuildSpyDB.guilds["Odd Guild"].onoteBaselineAt, nil, "...and the damaged value is gone")
+end
+
 -- At login, a promotion made during a rank restructure is confirmed from the
 -- server log: the first scan waits for the log instead of suppressing it.
 local R = newGuild()

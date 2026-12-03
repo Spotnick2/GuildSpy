@@ -240,6 +240,17 @@ end)())
 lb.onoteBaselineAt = T0 + 300
 ev = Roster.Apply(lb, scan(xy("B"), { canViewOfficer = true }), T0 + 660)
 eq(byKind(ev, "ONOTE") and byKind(ev, "ONOTE").lo, T0, "...bounded by the member's last observation")
+-- A damaged onoteBaselineAt (#123 review): not a time, so the member's last
+-- observation, and no error.
+local ld = legacy((function()
+    local st = {}
+    Roster.Apply(st, scan(xy("A"), { canViewOfficer = true }), T0)
+    return st
+end)())
+ld.onoteBaselineAt = { "not a time" }
+local okD, evD = pcall(Roster.Apply, ld, scan(xy("B"), { canViewOfficer = true }), T0 + 660)
+check(okD, "a damaged onoteBaselineAt doesn't error")
+eq(okD and byKind(evD, "ONOTE") and byKind(evD, "ONOTE").lo, T0, "...the edit starts at the member's last observation")
 
 -- Back after a long absence: only with proof of the absence.
 local r = {}

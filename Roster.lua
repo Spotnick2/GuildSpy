@@ -111,7 +111,7 @@ function Roster.Apply(state, scan, now, opts)
         local last = prev.seenAt or prevObs
         if prev.note ~= nil and prev.noteSeenAt == nil then prev.noteSeenAt = last end
         if prev.onote ~= nil and prev.onoteSeenAt == nil then
-            local base = state.onoteBaselineAt or last
+            local base = type(state.onoteBaselineAt) == "number" and state.onoteBaselineAt or last
             prev.onoteSeenAt = (base and last) and math.min(base, last) or base
         end
     end
