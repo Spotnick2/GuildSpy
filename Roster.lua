@@ -137,6 +137,15 @@ function Roster.Apply(state, scan, now, opts)
             end
             state.members[guid] = record(cur, now)
         else
+            -- A record saved before noteSeenAt / onoteSeenAt (#123 review): seed
+            -- them from what it has, before this scan can move anything. Every
+            -- scan read public notes then, so the member's last observation; an
+            -- officer note was last read at the guild's last officer-readable
+            -- scan (onoteBaselineAt, updated after this loop).
+            if prev.note ~= nil and prev.noteSeenAt == nil then prev.noteSeenAt = prev.seenAt or prevObs end
+            if prev.onote ~= nil and prev.onoteSeenAt == nil then
+                prev.onoteSeenAt = state.onoteBaselineAt or prevObs
+            end
             -- Back after one missing scan: never gone.
             prev.missingSince, prev.missingAfter = nil, nil
             -- Their rank was lost to a structure change while they were missing:
@@ -179,8 +188,8 @@ function Roster.Apply(state, scan, now, opts)
             -- Public notes: unreadable this scan (a secret, #119) is not empty.
             -- The stored note stays, and the first readable value after an
             -- unreadable one seeds, as officer notes do.
-            -- The interval starts at the last scan that read it (old saves have
-            -- no noteSeenAt: every scan read notes then, so prevObs is right).
+            -- The interval starts at the last scan that read it (seeded above
+            -- for a record saved before noteSeenAt).
             if cur.note ~= nil then
                 if prev.note ~= nil and prev.note ~= cur.note then
                     add({ kind = "NOTE", guid = guid, name = cur.name, from = prev.note, to = cur.note,

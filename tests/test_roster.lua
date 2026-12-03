@@ -193,6 +193,27 @@ Roster.Apply(wo, scan(om(nil), { canViewOfficer = false }), T0 + 600)
 ev = Roster.Apply(wo, scan(om("B"), { canViewOfficer = true }), T0 + 660)
 eq(byKind(ev, "ONOTE") and byKind(ev, "ONOTE").lo, T0, "an officer note's change starts at its last reading too")
 
+-- A record saved before noteSeenAt / onoteSeenAt (#123 follow-up review): its
+-- first scan after the upgrade is unreadable, then an edit is seen. The edit's
+-- interval still starts at the last reading before the upgrade.
+local function legacy(st)
+    for _, r in pairs(st.members) do r.noteSeenAt, r.onoteSeenAt = nil, nil end
+    return st
+end
+local lp = legacy((function() local st = {}; Roster.Apply(st, scan(pm("A")), T0); return st end)())
+Roster.Apply(lp, scan(pm(nil)), T0 + 600)
+ev = Roster.Apply(lp, scan(pm("B")), T0 + 660)
+eq(byKind(ev, "NOTE") and byKind(ev, "NOTE").lo, T0, "a legacy public note: the edit starts at the member's last observation")
+local lo2 = legacy((function()
+    local st = {}
+    Roster.Apply(st, scan(om("A"), { canViewOfficer = true }), T0)
+    return st
+end)())
+Roster.Apply(lo2, scan(om(nil), { canViewOfficer = false }), T0 + 600)
+ev = Roster.Apply(lo2, scan(om("B"), { canViewOfficer = true }), T0 + 660)
+eq(byKind(ev, "ONOTE") and byKind(ev, "ONOTE").lo, T0,
+    "a legacy officer note: the edit starts at the last officer-readable scan")
+
 -- Back after a long absence: only with proof of the absence.
 local r = {}
 local away = function(hours) return { R = m("Rae Sun", 4, 30, { online = false, lastOnlineHours = hours }) } end
