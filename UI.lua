@@ -896,6 +896,39 @@ local function blizzardTabs(cf, checked)
     end
 end
 
+-- The gap between Blizzard's guild tabs as the chain has it now (#120), so
+-- ours keep the rhythm of the tabs above them. Blizzard's is -20
+-- (Blizzard_Communities/CommunitiesFrame.xml: each guild tab TOPLEFT on the
+-- one above's BOTTOMLEFT); a skin may change it (EllesmereUI -10, ElvUI -1).
+-- Read from the last tab's first anchor when it hangs that way from another
+-- guild tab; anything else (a skin's own layout, an unreadable anchor) keeps
+-- Blizzard's.
+UI.TAB_GAP = -20
+local function tabGap(cf, last)
+    local ok, point, rel, relPoint, _, y = pcall(last.GetPoint, last, 1)
+    if not ok or API.IsSecret(point) or API.IsSecret(rel) or API.IsSecret(relPoint) or API.IsSecret(y) then
+        return UI.TAB_GAP
+    end
+    if point ~= "TOPLEFT" or relPoint ~= "BOTTOMLEFT" or type(y) ~= "number" or rel == nil then return UI.TAB_GAP end
+    for _, key in ipairs(UI.BLIZZARD_TABS) do
+        if rawequal(rel, cf[key]) then return y end
+    end
+    return UI.TAB_GAP
+end
+
+-- Our tab under the last Blizzard tab, and the Professions tab under ours,
+-- at the chain's gap. Returns the gap used.
+local function anchorTabs(cf, last)
+    local gap = tabGap(cf, last)
+    tab:ClearAllPoints()
+    tab:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, gap)
+    if ptab and ptab:IsShown() then
+        ptab:ClearAllPoints()
+        ptab:SetPoint("TOPLEFT", tab, "BOTTOMLEFT", 0, gap)
+    end
+    return gap
+end
+
 function UI.HideInGuild()
     if guildHost then guildHost:Hide() end
     if tab then tab:SetChecked(false) end
@@ -954,20 +987,22 @@ function UI.PlaceTab()
         return
     end
     local last = (play and play:IsShown()) and play or info
-    tab:ClearAllPoints()
-    tab:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -20)
     tab:Show()
     -- The Professions tab, under ours, while the setting is on (#9).
     if ptab then
         if UI.ProfessionsEnabled() then
-            ptab:ClearAllPoints()
-            ptab:SetPoint("TOPLEFT", tab, "BOTTOMLEFT", 0, -20)
             ptab:Show()
         else
             ptab:Hide()
             if prof and prof:IsShown() then UI.HideInGuild() end
         end
     end
+    local gap = anchorTabs(cf, last)
+    -- A skin hooked after us (ElvUI re-chains on every UpdateCommunitiesTabs)
+    -- sets its gap once we've read it: read it again a frame later (#120).
+    C_Timer.After(0, function()
+        if tab:IsShown() and last:IsShown() and tabGap(cf, last) ~= gap then anchorTabs(cf, last) end
+    end)
     -- Blizzard just re-checked one of its tabs. If this is a Blizzard tab
     -- being clicked, SetDisplayMode's hook hides us right after and that
     -- check must stay; if we're still shown a frame later, it's ours.
