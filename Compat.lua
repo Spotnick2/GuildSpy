@@ -198,8 +198,10 @@ local function hours(y, m, d, h)
     return (y or 0) * 8760 + (m or 0) * 730 + (d or 0) * 24 + (h or 0)
 end
 
+-- Hours since the member was last online, nil when online; false: secret.
 local function lastOnlineHours(i)
     local y, m, d, h = GetGuildRosterLastOnline(i)
+    if API.IsSecret(y) or API.IsSecret(m) or API.IsSecret(d) or API.IsSecret(h) then return false end
     if y == nil and m == nil and d == nil and h == nil then return nil end   -- online: four nils
     return hours(y, m, d, h)
 end
@@ -209,6 +211,13 @@ end
 -- name "First Surname" with no realm, rankIndex 0-based (0 = Guild Master),
 -- the officer note "" when this character can't view it (so it is reported
 -- as nil here: unreadable is not empty). GuildControlGetRankName is 1-based.
+--
+-- Secrets (#119): the roster was measured not secret in town and in a party
+-- instance, but not in a battleground or in raid combat. A secret keeps its
+-- type, so each value is tested before any other touch. A secret note or
+-- officer note is unreadable this scan (nil: Roster keeps the stored one); a
+-- secret anywhere else refuses the scan with "secret", which the scanner
+-- retries at the next poll without counting it as an incomplete roster.
 function API.ReadRoster()
     -- Only "show offline members" ON was measured (70338): with it off the
     -- roster may list the online members only, and a diff would then take every
@@ -217,12 +226,15 @@ function API.ReadRoster()
     local showOffline = rawget(_G, "GetGuildRosterShowOffline")
     if type(showOffline) == "function" and showOffline() == false then return nil, "showOffline" end
     local total = GetNumGuildMembers()
+    if API.IsSecret(total) then return nil, "secret" end
     if type(total) ~= "number" or total <= 0 then return nil, "no members yet" end
     local numRanks = GuildControlGetNumRanks()
+    if API.IsSecret(numRanks) then return nil, "secret" end
     if type(numRanks) ~= "number" or numRanks <= 0 then return nil, "no ranks yet" end
     local ranks = {}
     for r = 1, numRanks do
         local rn = GuildControlGetRankName(r)
+        if API.IsSecret(rn) then return nil, "secret" end
         if type(rn) ~= "string" then return nil, "rank " .. r .. " not loaded" end
         ranks[r] = rn
     end
@@ -231,15 +243,27 @@ function API.ReadRoster()
     for i = 1, total do
         local name, _, rankIndex, level, _, _, note, onote, online, _, class,
               _, _, _, _, _, guid = GetGuildRosterInfo(i)
+        if API.IsSecret(name) or API.IsSecret(rankIndex) or API.IsSecret(level) or API.IsSecret(online)
+            or API.IsSecret(class) or API.IsSecret(guid) then
+            return nil, "secret"
+        end
         if type(name) ~= "string" or name == "" or not isGuid(guid) or type(rankIndex) ~= "number" then
             return nil, "row " .. i .. " incomplete"
         end
         if members[guid] then return nil, "duplicate GUID at row " .. i end
         if rankIndex < 0 or rankIndex >= numRanks then return nil, "row " .. i .. " has a rank not loaded yet" end
+        local away = nil
+        if online ~= true then
+            away = lastOnlineHours(i)
+            if away == false then return nil, "secret" end
+        end
+        -- Unreadable this scan: nil, never "" (Roster keeps the stored note).
+        if API.IsSecret(note) then note = nil else note = note or "" end
+        if not canView or API.IsSecret(onote) then onote = nil else onote = onote or "" end
         members[guid] = {
             name = name, rank = rankIndex, level = level, class = class,
-            note = note or "", onote = canView and (onote or "") or nil,
-            online = online == true, lastOnlineHours = (online ~= true) and lastOnlineHours(i) or nil,
+            note = note, onote = onote,
+            online = online == true, lastOnlineHours = away,
         }
         count = count + 1
     end

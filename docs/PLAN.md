@@ -89,6 +89,9 @@ Pure logic separated from the WoW shell (Gnomesweeper's `Guild.lua`/`Social.lua`
    row has GUID+name+rank, GUIDs unique, rank table loaded. An incomplete scan is discarded.
    **Recovery**: after 5 consecutive incomplete scans, print one warning; `/gspy rebaseline` drops
    the guild's snapshot (log kept) so the next complete scan is a silent baseline.
+   **Secret values** (#119; unmeasured in a battleground or raid combat): a secret in any roster
+   field but the notes discards the scan without counting toward the warning (the next poll
+   retries). A secret public or officer note is unreadable for that scan: see 7.
 3. **Departures need two complete scans**: a GUID missing from one complete scan **keeps its member
    record** in the snapshot, flagged `missingSince` and `missingAfter` (the observation before it
    vanished). The LEAVE's attribution interval is `(missingAfter, missingSince]`. Still missing in the next complete scan
@@ -107,6 +110,8 @@ Pure logic separated from the WoW shell (Gnomesweeper's `Guild.lua`/`Social.lua`
    `C_GuildInfo.CanViewOfficerNote()` is true now. Unreadable ≠ empty: a non-officer alt neither
    updates nor clears the baseline. First readable observation seeds silently. ONOTE log entries
    are hidden (chat, digest, window, search) whenever the current character cannot view officer notes.
+   A secret note (public or officer, #119) is unreadable the same way: the stored note stays, nothing
+   is reported, and the first readable value after it seeds silently.
 8. **RETURN** (needs positive proof of inactivity): each member stores an absolute
    `lastSeenAt` (= observedAt if online, else observedAt − lastOnline; day precision is enough,
    validated in phase 0). Emit RETURN only when the **previous** snapshot already showed the

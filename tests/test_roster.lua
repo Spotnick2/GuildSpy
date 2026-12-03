@@ -149,6 +149,29 @@ Roster.Apply(fresh, scan(om(nil), { canViewOfficer = false }), T0)
 ev = Roster.Apply(fresh, scan(om("first sight"), { canViewOfficer = true }), T0 + 60)
 eq(#ev, 0, "the first readable value seeds silently")
 
+-- Public notes unreadable this scan (a secret, #119): nil is not empty.
+local p = {}
+local function pm(note)
+    local r = m("Xi Yu", 3, 30)
+    r.note = note                       -- nil too: m's default "" would stay
+    return { X = r }
+end
+Roster.Apply(p, scan(pm("raider")), T0)
+ev = Roster.Apply(p, scan(pm(nil)), T0 + 60)
+eq(#ev, 0, "an unreadable public note reports nothing")
+eq(p.members.X.note, "raider", "...and doesn't clear the stored one")
+ev = Roster.Apply(p, scan(pm("raider")), T0 + 120)
+eq(#ev, 0, "readable again, unchanged: no false change")
+ev = Roster.Apply(p, scan(pm("alt of Bo")), T0 + 180)
+eq(kinds(ev), "NOTE", "a real change is reported")
+eq(byKind(ev, "NOTE").from, "raider", "...from the stored note")
+local pfresh = {}
+Roster.Apply(pfresh, scan(pm(nil)), T0)
+eq(pfresh.members.X.note, nil, "a baseline with an unreadable note stores none")
+ev = Roster.Apply(pfresh, scan(pm("first sight")), T0 + 60)
+eq(#ev, 0, "the first readable public note seeds silently")
+eq(pfresh.members.X.note, "first sight", "...and is stored")
+
 -- Back after a long absence: only with proof of the absence.
 local r = {}
 local away = function(hours) return { R = m("Rae Sun", 4, 30, { online = false, lastOnlineHours = hours }) } end

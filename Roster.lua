@@ -10,7 +10,8 @@
 --
 -- state: GuildSpyDB.guilds[key] (see docs/PLAN.md "Storage"). scan: from
 -- API.ReadRoster: { members = { [guid] = { name, rank (0-based), level,
--- class, note, onote (nil: unreadable), online, lastOnlineHours } },
+-- class, note and onote (nil: unreadable this scan, #119), online,
+-- lastOnlineHours } },
 -- ranks = { 1-based names }, canViewOfficer, motd }.
 --
 -- opts: levelMin (report a level-up from this level, default 10),
@@ -170,10 +171,15 @@ function Roster.Apply(state, scan, now, opts)
             prev.level = cur.level
             prev.class = cur.class
 
-            if (prev.note or "") ~= (cur.note or "") then
-                add({ kind = "NOTE", guid = guid, name = cur.name, from = prev.note or "", to = cur.note or "" })
+            -- Public notes: unreadable this scan (a secret, #119) is not empty.
+            -- The stored note stays, and the first readable value after an
+            -- unreadable one seeds, as officer notes do.
+            if cur.note ~= nil then
+                if prev.note ~= nil and prev.note ~= cur.note then
+                    add({ kind = "NOTE", guid = guid, name = cur.name, from = prev.note, to = cur.note })
+                end
+                prev.note = cur.note
             end
-            prev.note = cur.note
 
             -- Officer notes: unreadable is not empty. Only a character that can
             -- read them compares or updates them; the first readable value seeds.

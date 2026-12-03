@@ -341,6 +341,10 @@ function Scanner.Scan(force)
     local scan, why = API.ReadRoster()
     if scan then scan.motd = motdFor(S.guildKey) end
     if not scan then
+        -- Secret (#119): expected only during a fight in a battleground or a raid
+        -- (unmeasured), so the next poll retries, without the incomplete-roster
+        -- warning, whose advice (Show Offline Members, rebaseline) wouldn't help.
+        if why == "secret" then return end
         S.incomplete = S.incomplete + 1
         if why == "showOffline" then
             if not S.warnedOffline then
