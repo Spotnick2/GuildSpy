@@ -19,6 +19,8 @@ line in chat as it happens. Click **[open log]** for the whole story.
 
 Open the **GuildSpy tab** in the guild window (J), or `/gspy log` for a window of its own in glass.
 
+![The log window on its own, in Pearl glass: the latest changes, with filters by rank, time and type](https://media.forgecdn.net/attachments/2329/572/log-standalone-png.png)
+
 - **What's new at a glance**, then everything earlier. Mark it all read when you're done.
 - **Filter** by type (members, ranks, notes, levels, message of the day), by time, or by rank:
   handy when your ranks are raid teams.
