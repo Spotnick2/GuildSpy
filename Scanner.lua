@@ -65,6 +65,7 @@ local function validGuild(gs)
             if type(m) ~= "table" or type(m.name) ~= "string" or type(m.rank) ~= "number"
                 or not numOrNil(m.level) or not numOrNil(m.lastSeenAt) or not numOrNil(m.seenAt)
                 or not numOrNil(m.missingSince) or not numOrNil(m.missingAfter)
+                or not numOrNil(m.noteSeenAt) or not numOrNil(m.onoteSeenAt)
                 or not strOrNil(m.note) or not strOrNil(m.onote) then
                 gs.members, gs.observedAt = nil, nil
                 break

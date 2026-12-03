@@ -59,8 +59,13 @@ local function indexOf(list, v)
 end
 
 local function record(m, now)
+    -- noteSeenAt / onoteSeenAt: the last scan that read each note (#123 review).
+    -- An unreadable scan (a secret, an alt that can't view officer notes) moves
+    -- observedAt but not these, so a change found later starts its interval at
+    -- the last reading, not at the unreadable scan.
     return { name = m.name, rank = m.rank, level = m.level, class = m.class, note = m.note,
-             onote = m.onote, online = m.online, lastSeenAt = lastSeen(m, now), seenAt = now }
+             onote = m.onote, online = m.online, lastSeenAt = lastSeen(m, now), seenAt = now,
+             noteSeenAt = m.note ~= nil and now or nil, onoteSeenAt = m.onote ~= nil and now or nil }
 end
 
 -- The first complete observation of a guild: stored, nothing reported.
@@ -174,20 +179,24 @@ function Roster.Apply(state, scan, now, opts)
             -- Public notes: unreadable this scan (a secret, #119) is not empty.
             -- The stored note stays, and the first readable value after an
             -- unreadable one seeds, as officer notes do.
+            -- The interval starts at the last scan that read it (old saves have
+            -- no noteSeenAt: every scan read notes then, so prevObs is right).
             if cur.note ~= nil then
                 if prev.note ~= nil and prev.note ~= cur.note then
-                    add({ kind = "NOTE", guid = guid, name = cur.name, from = prev.note, to = cur.note })
+                    add({ kind = "NOTE", guid = guid, name = cur.name, from = prev.note, to = cur.note,
+                          lo = prev.noteSeenAt or prevObs })
                 end
-                prev.note = cur.note
+                prev.note, prev.noteSeenAt = cur.note, now
             end
 
             -- Officer notes: unreadable is not empty. Only a character that can
             -- read them compares or updates them; the first readable value seeds.
             if scan.canViewOfficer and cur.onote ~= nil then
                 if prev.onote ~= nil and prev.onote ~= cur.onote then
-                    add({ kind = "ONOTE", guid = guid, name = cur.name, from = prev.onote, to = cur.onote })
+                    add({ kind = "ONOTE", guid = guid, name = cur.name, from = prev.onote, to = cur.onote,
+                          lo = prev.onoteSeenAt or prevObs })
                 end
-                prev.onote = cur.onote
+                prev.onote, prev.onoteSeenAt = cur.onote, now
             end
 
             -- Back after a long absence: only with proof. This member's own last

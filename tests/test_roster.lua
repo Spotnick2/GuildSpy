@@ -172,6 +172,27 @@ ev = Roster.Apply(pfresh, scan(pm("first sight")), T0 + 60)
 eq(#ev, 0, "the first readable public note seeds silently")
 eq(pfresh.members.X.note, "first sight", "...and is stored")
 
+-- A change found after an unreadable scan (#123 review): its interval starts
+-- at the last scan that read the note, not at the unreadable one, so it still
+-- overlaps a guildmate's observation of the same edit.
+local w = {}
+Roster.Apply(w, scan(pm("A")), T0)
+eq(w.members.X.noteSeenAt, T0, "the baseline records when the note was read")
+Roster.Apply(w, scan(pm(nil)), T0 + 600)                 -- secret: observedAt moves on
+eq(w.members.X.noteSeenAt, T0, "...an unreadable scan doesn't move it")
+ev = Roster.Apply(w, scan(pm("B")), T0 + 660)
+local ne = byKind(ev, "NOTE")
+check(ne and ne.from == "A" and ne.to == "B", "the change is found on the first readable scan")
+eq(ne and ne.lo, T0, "...from the last scan that read the note")
+eq(ne and ne.hi, T0 + 660, "...to this one")
+eq(w.members.X.noteSeenAt, T0 + 660, "...which is now the last reading")
+-- Officer notes: an alt that can't read them, or a secret, the same way.
+local wo = {}
+Roster.Apply(wo, scan(om("A"), { canViewOfficer = true }), T0)
+Roster.Apply(wo, scan(om(nil), { canViewOfficer = false }), T0 + 600)
+ev = Roster.Apply(wo, scan(om("B"), { canViewOfficer = true }), T0 + 660)
+eq(byKind(ev, "ONOTE") and byKind(ev, "ONOTE").lo, T0, "an officer note's change starts at its last reading too")
+
 -- Back after a long absence: only with proof of the absence.
 local r = {}
 local away = function(hours) return { R = m("Rae Sun", 4, 30, { online = false, lastOnlineHours = hours }) } end
