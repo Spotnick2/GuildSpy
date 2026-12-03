@@ -187,6 +187,33 @@ check(ok, "a damaged snapshot doesn't error")
 check(chatHas("now watching Other Guild"), "...it is rebuilt as a baseline")
 eq(#GuildSpyDB.guilds["Other Guild"].log, 1, "...unreadable log entries dropped, the good one kept")
 
+-- A damaged onoteBaselineAt in an otherwise good snapshot (#123 review): the
+-- legacy note times read it now. Forgotten on load, never a Lua error, and
+-- the snapshot isn't rebuilt for it. On a character that can't view officer
+-- notes, so no scan sets it again: only the load check clears it.
+do
+    local O = newGuild()
+    O.name = "Odd Guild"
+    local saved = {}
+    for _, mm in ipairs(O.members) do
+        saved[mm.guid] = { name = mm.name, rank = mm.rank, level = mm.level, class = mm.class, note = "",
+                           onote = mm.onote or "", online = true, seenAt = 1790000000, lastSeenAt = 1790000000 }
+    end
+    local odd = { version = 1, guilds = { ["Odd Guild"] = { observedAt = 1790000000, ranks = O.ranks, members = saved,
+        log = {}, formers = {}, motd = O.motd, onoteBaselineAt = { "not a time" } } } }
+    WoW.chat = {}
+    loadAddon({ db = odd, setup = function() WoW.guild = O end })
+    WoW.fire("PLAYER_LOGIN")
+    WoW.fire("GUILD_MOTD", O.motd)
+    WoW.fire("GUILD_ROSTER_UPDATE", false)
+    for _ = 1, 3 do WoW.fire("GUILD_EVENT_LOG_UPDATE") end
+    local okOdd, err = WoW.rawpcall(WoW.advance, 10)
+    check(okOdd, "a damaged onoteBaselineAt doesn't error: " .. tostring(err))
+    check(not chatHas("now watching Odd Guild"), "...the snapshot isn't rebuilt for it")
+    check(GuildSpyDB.guilds["Odd Guild"].observedAt > 1790000000, "...the scan goes through")
+    eq(GuildSpyDB.guilds["Odd Guild"].onoteBaselineAt, nil, "...and the damaged value is gone")
+end
+
 -- At login, a promotion made during a rank restructure is confirmed from the
 -- server log: the first scan waits for the log instead of suppressing it.
 local R = newGuild()
@@ -485,6 +512,65 @@ do
     WoW.advance(4)
     eq(GuildSpyDB.settings.reportRanks and GuildSpyDB.settings.reportRanks["Parse Partout"], 3, "the moved state's rank is kept")
     eq(GuildSpyDB.settings.reportRanks["Parse Partout-RealmA"], nil, "...and the other old key goes")
+end
+
+-- Secret roster values (#119): measured not secret in town and in a party
+-- instance, unmeasured in a battleground or raid combat. A real secret keeps
+-- its type (#79), which the kit's proxy can't, so type answers it here for
+-- the length of fn.
+local function withSecretTypes(types, fn)
+    local realType = type
+    rawset(_G, "type", function(v)
+        if realType(v) == "userdata" and types[v] then return types[v] end
+        return realType(v)
+    end)
+    local ok, err = WoW.rawpcall(fn)
+    rawset(_G, "type", realType)
+    if not ok then error(err, 0) end
+end
+do
+    local S = newGuild()
+    S.canViewOfficerNote = true
+    login(nil, S)
+    WoW.advance(4)
+    local sgs = GuildSpyDB.guilds["Parse Partout"]
+    local annGuid = "Player-1-00000002"
+    find("Ann Lee").note = "raider"
+    rosterUpdate()
+    eq(sgs.members[annGuid].note, "raider", "(Ann's note is read)")
+    local logged = #sgs.log
+
+    -- A secret public and officer note: unreadable this scan. The scan goes
+    -- through, the stored notes stay, nothing is logged.
+    local note, onote = WoW.Secret("public note"), WoW.Secret("officer note")
+    find("Ann Lee").note, find("Ann Lee").onote = note, onote
+    local before = sgs.observedAt
+    WoW.advance(60)
+    withSecretTypes({ [note] = "string", [onote] = "string" }, rosterUpdate)
+    check(sgs.observedAt > before, "secret notes: the scan still goes through")
+    eq(sgs.members[annGuid].note, "raider", "...the stored public note stays")
+    eq(sgs.members[annGuid].onote, "main tank", "...and the officer note")
+    eq(#sgs.log, logged, "...and nothing is logged")
+    find("Ann Lee").note, find("Ann Lee").onote = "raider", "main tank"
+    rosterUpdate()
+    eq(#sgs.log, logged, "readable again, unchanged: still nothing")
+
+    -- A secret anywhere else (a level): the scan is refused and retried,
+    -- without the incomplete-roster warning, however long it lasts.
+    local level = WoW.Secret("level")
+    find("Bo Kay").level = level
+    WoW.chat = {}
+    before = sgs.observedAt
+    withSecretTypes({ [level] = "number" }, function()
+        for _ = 1, GuildSpy.Scanner.WARN_AFTER + 2 do WoW.advance(60); rosterUpdate() end
+    end)
+    eq(sgs.observedAt, before, "a secret level: no scan is taken")
+    check(not chatHas("can't read the whole guild roster"), "...and no incomplete-roster warning")
+    find("Bo Kay").level = 31
+    WoW.advance(60)
+    rosterUpdate()
+    check(sgs.observedAt > before, "readable again: the next poll scans")
+    eq(sgs.members["Player-1-00000003"].level, 31, "...and sees the level")
 end
 
 done("test_scanner")

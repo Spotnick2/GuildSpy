@@ -149,6 +149,109 @@ Roster.Apply(fresh, scan(om(nil), { canViewOfficer = false }), T0)
 ev = Roster.Apply(fresh, scan(om("first sight"), { canViewOfficer = true }), T0 + 60)
 eq(#ev, 0, "the first readable value seeds silently")
 
+-- Public notes unreadable this scan (a secret, #119): nil is not empty.
+local p = {}
+local function pm(note)
+    local r = m("Xi Yu", 3, 30)
+    r.note = note                       -- nil too: m's default "" would stay
+    return { X = r }
+end
+Roster.Apply(p, scan(pm("raider")), T0)
+ev = Roster.Apply(p, scan(pm(nil)), T0 + 60)
+eq(#ev, 0, "an unreadable public note reports nothing")
+eq(p.members.X.note, "raider", "...and doesn't clear the stored one")
+ev = Roster.Apply(p, scan(pm("raider")), T0 + 120)
+eq(#ev, 0, "readable again, unchanged: no false change")
+ev = Roster.Apply(p, scan(pm("alt of Bo")), T0 + 180)
+eq(kinds(ev), "NOTE", "a real change is reported")
+eq(byKind(ev, "NOTE").from, "raider", "...from the stored note")
+local pfresh = {}
+Roster.Apply(pfresh, scan(pm(nil)), T0)
+eq(pfresh.members.X.note, nil, "a baseline with an unreadable note stores none")
+ev = Roster.Apply(pfresh, scan(pm("first sight")), T0 + 60)
+eq(#ev, 0, "the first readable public note seeds silently")
+eq(pfresh.members.X.note, "first sight", "...and is stored")
+
+-- A change found after an unreadable scan (#123 review): its interval starts
+-- at the last scan that read the note, not at the unreadable one, so it still
+-- overlaps a guildmate's observation of the same edit.
+local w = {}
+Roster.Apply(w, scan(pm("A")), T0)
+eq(w.members.X.noteSeenAt, T0, "the baseline records when the note was read")
+Roster.Apply(w, scan(pm(nil)), T0 + 600)                 -- secret: observedAt moves on
+eq(w.members.X.noteSeenAt, T0, "...an unreadable scan doesn't move it")
+ev = Roster.Apply(w, scan(pm("B")), T0 + 660)
+local ne = byKind(ev, "NOTE")
+check(ne and ne.from == "A" and ne.to == "B", "the change is found on the first readable scan")
+eq(ne and ne.lo, T0, "...from the last scan that read the note")
+eq(ne and ne.hi, T0 + 660, "...to this one")
+eq(w.members.X.noteSeenAt, T0 + 660, "...which is now the last reading")
+-- Officer notes: an alt that can't read them, or a secret, the same way.
+local wo = {}
+Roster.Apply(wo, scan(om("A"), { canViewOfficer = true }), T0)
+Roster.Apply(wo, scan(om(nil), { canViewOfficer = false }), T0 + 600)
+ev = Roster.Apply(wo, scan(om("B"), { canViewOfficer = true }), T0 + 660)
+eq(byKind(ev, "ONOTE") and byKind(ev, "ONOTE").lo, T0, "an officer note's change starts at its last reading too")
+
+-- A record saved before noteSeenAt / onoteSeenAt (#123 follow-up review): its
+-- first scan after the upgrade is unreadable, then an edit is seen. The edit's
+-- interval still starts at the last reading before the upgrade.
+local function legacy(st)
+    for _, r in pairs(st.members) do r.noteSeenAt, r.onoteSeenAt = nil, nil end
+    return st
+end
+local lp = legacy((function() local st = {}; Roster.Apply(st, scan(pm("A")), T0); return st end)())
+Roster.Apply(lp, scan(pm(nil)), T0 + 600)
+ev = Roster.Apply(lp, scan(pm("B")), T0 + 660)
+eq(byKind(ev, "NOTE") and byKind(ev, "NOTE").lo, T0, "a legacy public note: the edit starts at the member's last observation")
+local lo2 = legacy((function()
+    local st = {}
+    Roster.Apply(st, scan(om("A"), { canViewOfficer = true }), T0)
+    return st
+end)())
+Roster.Apply(lo2, scan(om(nil), { canViewOfficer = false }), T0 + 600)
+ev = Roster.Apply(lo2, scan(om("B"), { canViewOfficer = true }), T0 + 660)
+eq(byKind(ev, "ONOTE") and byKind(ev, "ONOTE").lo, T0,
+    "a legacy officer note: the edit starts at the last officer-readable scan")
+
+-- A legacy member missing from the first scan after the upgrade (kept by the
+-- departure rule), back on the next with a changed officer note: seeded too.
+local function xy(x)
+    local t = { Y = m("Yu Zi", 3, 30, { onote = "" }) }
+    if x then t.X = m("Xi Yu", 3, 30, { onote = x }) end
+    return t
+end
+local lm = legacy((function()
+    local st = {}
+    Roster.Apply(st, scan(xy("A"), { canViewOfficer = true }), T0)
+    return st
+end)())
+Roster.Apply(lm, scan(xy(nil), { canViewOfficer = true }), T0 + 600)   -- X missing once
+check(lm.members.X and lm.members.X.missingSince, "(X is kept through one missing scan)")
+ev = Roster.Apply(lm, scan(xy("B"), { canViewOfficer = true }), T0 + 660)
+eq(byKind(ev, "ONOTE") and byKind(ev, "ONOTE").lo, T0, "a legacy member missing once: the edit starts at its last reading")
+-- Never after the member was last seen: an officer scan that missed them
+-- moved onoteBaselineAt past their last observation before the upgrade.
+local lb = legacy((function()
+    local st = {}
+    Roster.Apply(st, scan(xy("A"), { canViewOfficer = true }), T0)
+    return st
+end)())
+lb.onoteBaselineAt = T0 + 300
+ev = Roster.Apply(lb, scan(xy("B"), { canViewOfficer = true }), T0 + 660)
+eq(byKind(ev, "ONOTE") and byKind(ev, "ONOTE").lo, T0, "...bounded by the member's last observation")
+-- A damaged onoteBaselineAt (#123 review): not a time, so the member's last
+-- observation, and no error.
+local ld = legacy((function()
+    local st = {}
+    Roster.Apply(st, scan(xy("A"), { canViewOfficer = true }), T0)
+    return st
+end)())
+ld.onoteBaselineAt = { "not a time" }
+local okD, evD = pcall(Roster.Apply, ld, scan(xy("B"), { canViewOfficer = true }), T0 + 660)
+check(okD, "a damaged onoteBaselineAt doesn't error")
+eq(okD and byKind(evD, "ONOTE") and byKind(evD, "ONOTE").lo, T0, "...the edit starts at the member's last observation")
+
 -- Back after a long absence: only with proof of the absence.
 local r = {}
 local away = function(hours) return { R = m("Rae Sun", 4, 30, { online = false, lastOnlineHours = hours }) } end

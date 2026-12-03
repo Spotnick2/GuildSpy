@@ -89,6 +89,9 @@ Pure logic separated from the WoW shell (Gnomesweeper's `Guild.lua`/`Social.lua`
    row has GUID+name+rank, GUIDs unique, rank table loaded. An incomplete scan is discarded.
    **Recovery**: after 5 consecutive incomplete scans, print one warning; `/gspy rebaseline` drops
    the guild's snapshot (log kept) so the next complete scan is a silent baseline.
+   **Secret values** (#119; unmeasured in a battleground or raid combat): a secret in any roster
+   field but the notes discards the scan without counting toward the warning (the next poll
+   retries). A secret public or officer note is unreadable for that scan: see 7.
 3. **Departures need two complete scans**: a GUID missing from one complete scan **keeps its member
    record** in the snapshot, flagged `missingSince` and `missingAfter` (the observation before it
    vanished). The LEAVE's attribution interval is `(missingAfter, missingSince]`. Still missing in the next complete scan
@@ -107,6 +110,10 @@ Pure logic separated from the WoW shell (Gnomesweeper's `Guild.lua`/`Social.lua`
    `C_GuildInfo.CanViewOfficerNote()` is true now. Unreadable ≠ empty: a non-officer alt neither
    updates nor clears the baseline. First readable observation seeds silently. ONOTE log entries
    are hidden (chat, digest, window, search) whenever the current character cannot view officer notes.
+   A secret note (public or officer, #119) is unreadable the same way: the stored note stays, nothing
+   is reported, and the first readable value after it seeds silently. A change found after
+   unreadable scans starts its interval at the last scan that read the note (`noteSeenAt`,
+   `onoteSeenAt`), not at the unreadable one, so it still overlaps a guildmate's observation.
 8. **RETURN** (needs positive proof of inactivity): each member stores an absolute
    `lastSeenAt` (= observedAt if online, else observedAt − lastOnline; day precision is enough,
    validated in phase 0). Emit RETURN only when the **previous** snapshot already showed the
@@ -167,7 +174,8 @@ GuildSpyDB = { version=1, minimap={},
     observedAt=epoch, shownSeq=n, onoteBaselineAt=epoch|nil,
     viewedSeq=n,   -- the log window's "new" marker (#3): the last seq seen there
     ranks = { "Guild Master", ... }, motd = "...",
-    members = { [guid] = { name, rank, level, class, note, onote, online, lastSeenAt, missingSince, missingAfter } },
+    members = { [guid] = { name, rank, level, class, note, onote, online, lastSeenAt, missingSince, missingAfter,
+                           noteSeenAt, onoteSeenAt } },   -- (#119) the last scan that read each note: a change's lo
     formers = { [guid] = { name, leftAt, rankName, level } },
     nextChg=n,     -- (#36) this client's change counter (never below the clock in ms): account sync pages by it
     peerMark = { [peerGuid] = n },   -- (#37) per account of mine: its counter I have up to

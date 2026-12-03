@@ -10,7 +10,8 @@
 --
 -- state: GuildSpyDB.guilds[key] (see docs/PLAN.md "Storage"). scan: from
 -- API.ReadRoster: { members = { [guid] = { name, rank (0-based), level,
--- class, note, onote (nil: unreadable), online, lastOnlineHours } },
+-- class, note and onote (nil: unreadable this scan, #119), online,
+-- lastOnlineHours } },
 -- ranks = { 1-based names }, canViewOfficer, motd }.
 --
 -- opts: levelMin (report a level-up from this level, default 10),
@@ -58,8 +59,13 @@ local function indexOf(list, v)
 end
 
 local function record(m, now)
+    -- noteSeenAt / onoteSeenAt: the last scan that read each note (#123 review).
+    -- An unreadable scan (a secret, an alt that can't view officer notes) moves
+    -- observedAt but not these, so a change found later starts its interval at
+    -- the last reading, not at the unreadable scan.
     return { name = m.name, rank = m.rank, level = m.level, class = m.class, note = m.note,
-             onote = m.onote, online = m.online, lastSeenAt = lastSeen(m, now), seenAt = now }
+             onote = m.onote, online = m.online, lastSeenAt = lastSeen(m, now), seenAt = now,
+             noteSeenAt = m.note ~= nil and now or nil, onoteSeenAt = m.onote ~= nil and now or nil }
 end
 
 -- The first complete observation of a guild: stored, nothing reported.
@@ -94,6 +100,21 @@ function Roster.Apply(state, scan, now, opts)
     local prevObs = state.observedAt
     local oldRanks, newRanks = state.ranks or {}, scan.ranks
     state.formers = state.formers or {}
+
+    -- Records saved before noteSeenAt / onoteSeenAt (#123 reviews): seeded once,
+    -- for every saved member, in this scan or kept through a missing one, before
+    -- this scan moves anything. Every scan read public notes then, so the
+    -- member's last observation. An officer note was last read at the guild's last
+    -- officer-readable scan (onoteBaselineAt), but never after the member was
+    -- last seen.
+    for _, prev in pairs(state.members) do
+        local last = prev.seenAt or prevObs
+        if prev.note ~= nil and prev.noteSeenAt == nil then prev.noteSeenAt = last end
+        if prev.onote ~= nil and prev.onoteSeenAt == nil then
+            local base = type(state.onoteBaselineAt) == "number" and state.onoteBaselineAt or last
+            prev.onoteSeenAt = (base and last) and math.min(base, last) or base
+        end
+    end
 
     local function add(e)
         e.lo = e.lo or prevObs
@@ -170,18 +191,27 @@ function Roster.Apply(state, scan, now, opts)
             prev.level = cur.level
             prev.class = cur.class
 
-            if (prev.note or "") ~= (cur.note or "") then
-                add({ kind = "NOTE", guid = guid, name = cur.name, from = prev.note or "", to = cur.note or "" })
+            -- Public notes: unreadable this scan (a secret, #119) is not empty.
+            -- The stored note stays, and the first readable value after an
+            -- unreadable one seeds, as officer notes do.
+            -- The interval starts at the last scan that read it (seeded above
+            -- for a record saved before noteSeenAt).
+            if cur.note ~= nil then
+                if prev.note ~= nil and prev.note ~= cur.note then
+                    add({ kind = "NOTE", guid = guid, name = cur.name, from = prev.note, to = cur.note,
+                          lo = prev.noteSeenAt or prevObs })
+                end
+                prev.note, prev.noteSeenAt = cur.note, now
             end
-            prev.note = cur.note
 
             -- Officer notes: unreadable is not empty. Only a character that can
             -- read them compares or updates them; the first readable value seeds.
             if scan.canViewOfficer and cur.onote ~= nil then
                 if prev.onote ~= nil and prev.onote ~= cur.onote then
-                    add({ kind = "ONOTE", guid = guid, name = cur.name, from = prev.onote, to = cur.onote })
+                    add({ kind = "ONOTE", guid = guid, name = cur.name, from = prev.onote, to = cur.onote,
+                          lo = prev.onoteSeenAt or prevObs })
                 end
-                prev.onote = cur.onote
+                prev.onote, prev.onoteSeenAt = cur.onote, now
             end
 
             -- Back after a long absence: only with proof. This member's own last
