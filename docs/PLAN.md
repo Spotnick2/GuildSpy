@@ -56,7 +56,7 @@ Pure logic separated from the WoW shell (Gnomesweeper's `Guild.lua`/`Social.lua`
 
 | File | Role |
 |---|---|
-| `Compat.lua` | `GuildSpy.API`: roster row → named struct (the only place that knows tuple positions, explicit indices, never `#`), `C_GuildInfo` wrappers, `MEASURED_ON_BUILD`, `Fail()`. Never `_G`. |
+| `Compat.lua` | `GuildSpy.API`: roster row → named struct (the only place that knows tuple positions, explicit indices, never `#`), `C_GuildInfo` wrappers, `Fail()`. Never `_G`. |
 | `Glass.lua` | `GuildSpy.Glass = LibStub("LibGlass-1.0"):New()` |
 | `Roster.lua` | **pure**: `Snapshot(...)`, `Diff(old, new, opts) -> events[]`, rank reconciliation. |
 | `Patterns.lua` | **pure**: patterns from localized `ERR_GUILD_*` (escape magic chars, anchor, `%s`/`%1$s` → `(.+)`); `ParseSystem(msg)`. |
@@ -223,7 +223,7 @@ is reset to "baseline needed". No per-character SV.
   delayed event log, repeated actions, guild switch, surname names, pattern magic characters.
 - **Agent instructions like the siblings**: `AGENTS.md` (generic AltStable sections: platform,
   validation, testing rules, deploy loop, release, conventions, git, model tiers, review policy via
-  `$wow-addon-review`, `MEASURED_ON_BUILD`) + GuildSpy specifics; `CLAUDE.md` overlay (Opus default,
+  `$wow-addon-review`) + GuildSpy specifics; `CLAUDE.md` overlay (Opus default,
   adversarial review via `/codex-consult` → Fable fallback, and the things a cold reviewer must not
   override: GUID identity, completeness gate, officer-note privacy, SV shape).
 - **Skills** `.claude/skills/codex-consult` (copy) and `.claude/skills/client-update` (adapted

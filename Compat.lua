@@ -12,11 +12,9 @@ GuildSpy = GuildSpy or {}
 local API = {}
 GuildSpy.API = API
 
--- The client build the notes and stubs describe: the API dump the tests check
--- against (C:\Projects\WoW\References\Forever\api\forever-api-1.60.1.71037.md).
-GuildSpy.MEASURED_ON_BUILD = "1.60.1.71037"
-
--- The running client's "version.build", e.g. "1.60.1.71037".
+-- The running client's "version.build", e.g. "1.60.1.71037": for /gspy version,
+-- in a bug report. Nothing records or announces the build GuildSpy was checked
+-- on (#117): a new build is a diff, checked centrally.
 function API.ClientBuild()
     local version, build = GetBuildInfo()
     if type(version) ~= "string" then return nil end
