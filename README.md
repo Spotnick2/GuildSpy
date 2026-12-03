@@ -152,10 +152,11 @@ The key binding is under **Key Bindings > GuildSpy**, with no key set by default
   and 1,500 changes per guild, for up to 5 guilds.
 - **Light on the game.** It asks the server for the roster once a minute, the same request the
   guild window makes.
-- **Some fights hide the guild.** In some fights in an instance, the game doesn't let addons read
-  the guild's details. GuildSpy then waits for the fight to end before comparing the roster, and
-  never reports a note it couldn't read as edited. The Professions tab keeps the list it last
-  showed, or says it can't read the guild's members until the fight is over.
+- **Some fights hide guild details.** In some fights in an instance, the game can hide guild
+  details from addons. GuildSpy skips a look at the roster it can't read and tries again a minute
+  later. A note it can't read keeps its last known text, and is never reported as edited. The
+  Professions tab keeps the list it last showed, or says it can't read the guild's members until
+  the fight is over.
 - **Your accounts sync completely, but only together.** Two of your accounts share their logs only
   while both are online, in the same guild.
 - **Professions come from the game's member list**, for every member, offline ones too, with no

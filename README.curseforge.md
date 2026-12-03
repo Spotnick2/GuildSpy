@@ -65,8 +65,8 @@ GuildSpy is its informational half, built for Forever.
 
 - **Pearl glass:** the log window on its own is made of Pearl, the Glass addons' look, and follows
   **Glass UI** if you use it.
-- **Steady in instances:** the Professions tab and the roster check now cope with fights where the
-  game hides the guild from addons.
+- **Steady in instances:** the Professions tab and the roster check now cope when the game hides
+  guild details from addons during a fight.
 - **ElvUI and EllesmereUI:** GuildSpy's tabs beside the guild window keep the skin's spacing.
 
 ## Get started

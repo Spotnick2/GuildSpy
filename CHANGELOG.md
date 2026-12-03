@@ -9,12 +9,12 @@ The log window in Pearl glass, and GuildSpy steady through fights in instances.
   guild roster's marble. With **Glass UI** installed, it takes the look Glass UI sets for the
   suite and is listed on Glass UI's settings page, where you can turn that off (a `/reload`
   applies it). In the guild window, GuildSpy's tab looks as before.
-- **Fights in instances.** In some fights in an instance, the game hides the guild's details from
-  addons.
+- **Guild details the game hides.** In some fights in an instance, the game can hide guild details
+  from addons.
   - The **Professions tab** no longer runs into an error then. It keeps the list it last showed,
     or says it can't read the guild's members until the fight is over.
-  - The **roster check** waits for the fight to end instead of reading what it can't, and a note
-    the game hides is never reported as edited.
+  - The **roster check** skips a look at the roster it can't read and tries again a minute later.
+    A note it can't read keeps its last known text, and is never reported as edited.
 - **Tabs under ElvUI or EllesmereUI.** GuildSpy's tabs beside the guild window now keep the same
   spacing as the skin's own tabs, instead of a fixed gap.
 - **No build warning at login.** GuildSpy no longer warns when the game updates to a build it
