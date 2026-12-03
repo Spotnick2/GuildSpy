@@ -1,5 +1,26 @@
 # Changelog
 
+## v1.2.0
+
+The log window in Pearl glass, and GuildSpy steady through fights in instances.
+
+- **Pearl glass.** The log window on its own (`/gspy log`, the minimap button) is now made of
+  Pearl, the Glass addons' look, with a darker pane under the list for reading, in place of the
+  guild roster's marble. With **Glass UI** installed, it takes the look Glass UI sets for the
+  suite and is listed on Glass UI's settings page, where you can turn that off (a `/reload`
+  applies it). In the guild window, GuildSpy's tab looks as before.
+- **Fights in instances.** In some fights in an instance, the game hides the guild's details from
+  addons.
+  - The **Professions tab** no longer runs into an error then. It keeps the list it last showed,
+    or says it can't read the guild's members until the fight is over.
+  - The **roster check** waits for the fight to end instead of reading what it can't, and a note
+    the game hides is never reported as edited.
+- **Tabs under ElvUI or EllesmereUI.** GuildSpy's tabs beside the guild window now keep the same
+  spacing as the skin's own tabs, instead of a fixed gap.
+- **No build warning at login.** GuildSpy no longer warns when the game updates to a build it
+  wasn't checked on: the game already flags out-of-date addons. `/gspy version` still shows the
+  addon's version and the game's build.
+
 ## v1.1.2
 
 A smaller saved file: the measuring tools are gone from the addon.

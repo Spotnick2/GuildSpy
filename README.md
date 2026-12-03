@@ -51,9 +51,11 @@ then levels). Click **[open log]** for the rest. Switching characters or `/reloa
 ## The log window
 
 Open it from the **GuildSpy tab in the guild window** (J), with `/gspy log`, the minimap button, or
-a key binding. It's styled like the guild roster. With **Glass UI** installed and its guild skin on,
-GuildSpy's tabs and its panel in the guild window take Glass UI's look; the standalone window keeps
-its own glass.
+a key binding. In the guild window it's styled like the guild roster, and with **Glass UI**
+installed and its guild skin on, GuildSpy's tabs and panel take Glass UI's look. On its own, the
+window is made of **Pearl glass**, the Glass addons' look, with a darker pane under the list for
+reading. With Glass UI installed, it takes the look Glass UI sets for the suite, and you can turn
+that off on Glass UI's settings page (a `/reload` applies it).
 
 ![The log window on its own, from /gspy log or the minimap button](https://raw.githubusercontent.com/Spotnick2/GuildSpy/main/docs/screenshots/log-standalone.png)
 
@@ -150,6 +152,10 @@ The key binding is under **Key Bindings > GuildSpy**, with no key set by default
   and 1,500 changes per guild, for up to 5 guilds.
 - **Light on the game.** It asks the server for the roster once a minute, the same request the
   guild window makes.
+- **Some fights hide the guild.** In some fights in an instance, the game doesn't let addons read
+  the guild's details. GuildSpy then waits for the fight to end before comparing the roster, and
+  never reports a note it couldn't read as edited. The Professions tab keeps the list it last
+  showed, or says it can't read the guild's members until the fight is over.
 - **Your accounts sync completely, but only together.** Two of your accounts share their logs only
   while both are online, in the same guild.
 - **Professions come from the game's member list**, for every member, offline ones too, with no
@@ -169,8 +175,9 @@ error (turn them on with `/console scriptErrors 1`, or use BugSack) and the outp
 
 Especially worth a report: what arrives from guildmates (or doesn't) and anything odd in
 "reported by" lines; a profession without its icon, or a member missing or under the wrong
-profession in the **Professions tab**; and, with Glass UI's guild skin on, a GuildSpy tab or panel
-that doesn't match it.
+profession in the **Professions tab**; with Glass UI's guild skin on, a GuildSpy tab or panel
+that doesn't match it; and, with a skin such as ElvUI or EllesmereUI, GuildSpy's tabs spaced
+differently from the guild window's.
 
 ## Credits
 
@@ -181,7 +188,7 @@ that doesn't match it.
   LibDataBroker-1.1, LibDBIcon-1.0 and ChatThrottleLib. Their authors and licences are listed in
   [LICENSE](https://github.com/Spotnick2/GuildSpy/blob/main/LICENSE).
 - **The glass** is LibGlass, the material shared by the Glass addons. With Glass UI installed, the
-  guild tabs follow its guild skin (optional, never required).
+  guild tabs follow its guild skin and the log window its suite look (optional, never required).
 - **Account sync** is LibAccountSync, shared with AltStable.
 
 ## Development
