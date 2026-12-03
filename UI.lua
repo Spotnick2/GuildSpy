@@ -17,7 +17,7 @@ GuildSpy = GuildSpy or {}
 local UI = {}
 GuildSpy.UI = UI
 
-local Log, Glass, API = GuildSpy.Log, GuildSpy.Glass, GuildSpy.API
+local Log, API = GuildSpy.Log, GuildSpy.API
 
 UI.WIDTH, UI.HEIGHT = 640, 440
 UI.ROW_HEIGHT = 20
@@ -35,6 +35,10 @@ UI.ART = {
 }
 UI.ICON = "Interface\\AddOns\\GuildSpy\\Media\\Logo"            -- the logo's eye, as the TOC (#97)
 UI.WINDOW_NAME = "GuildSpyLogWindow"
+-- The log window's reading pane (#75): the reading-region colour of
+-- References\Docs\LIBGLASS-WINDOW-STYLING.md, from a little above the list.
+UI.PANE = { 0.072, 0.082, 0.10, 0.94 }
+UI.PANE_ABOVE = 4
 -- Above everything in the guild window's content area. A frame level alone
 -- isn't enough (in game the member list and chat showed through), so the host
 -- also takes the strata above the window's.
@@ -541,10 +545,11 @@ function UI.SetRank(name)
     UI.Refresh()
 end
 
--- A panel's marble, hidden while it sits on Glass UI's glass in the guild
--- window (#63). The standalone window keeps it.
+-- A panel's marble: the guild window's, hidden while it sits on Glass UI's
+-- glass there (#63). The standalone window has its glass and reading pane
+-- instead (#75).
 local function marble(p)
-    if p then p.bg:SetShown(not (glassed and p:GetParent() == guildHost)) end
+    if p then p.bg:SetShown(p:GetParent() == guildHost and not glassed) end
 end
 
 local function setHost(host, level)
@@ -586,6 +591,7 @@ local function buildWindow()
         win:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
     end
     table.insert(UISpecialFrames, UI.WINDOW_NAME)     -- Escape closes it
+    local Glass = GuildSpy.Glass                       -- built at ADDON_LOADED (Glass.lua)
     win.glass = Glass.Apply(win, "large")
     local inset = Glass.Inset("large")
     win.title = Glass.Font(win, 14, "LEFT")
@@ -596,6 +602,16 @@ local function buildWindow()
     win.content = CreateFrame("Frame", nil, win)
     win.content:SetPoint("TOPLEFT", win, "TOPLEFT", inset, -inset - 24)
     win.content:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -inset, inset)
+    -- The reading pane (#75, after #60's): one plain texture under the list
+    -- and the footer, on the content frame so the panel's rows sit above it.
+    -- Sized to the window, never to the rows. The search and the tabs stay on
+    -- the bare glass.
+    win.pane = win.content:CreateTexture(nil, "BACKGROUND", nil, -7)
+    win.pane:SetPoint("TOPLEFT", win.content, "TOPLEFT", 0, -(UI.LIST_Y - UI.PANE_ABOVE))
+    win.pane:SetPoint("BOTTOMRIGHT", win.content, "BOTTOMRIGHT", 0, 0)
+    win.pane:SetColorTexture(unpack(UI.PANE))
+    local S = Glass.SIZES.thin_small
+    win.pane:AddMaskTexture(Glass.Mask(win.content, S.mask, S.maskMargin, 0, win.pane))
     win:Hide()
     -- Only after that first Hide: a frame is made shown, and hiding it here
     -- would mark the whole log seen before anyone looked.
@@ -611,7 +627,7 @@ function UI.Open()
     end
     if not win then buildWindow() end
     local was = win:IsShown()
-    setHost(win.content, Glass.ContentLevel(win))
+    setHost(win.content, GuildSpy.Glass.ContentLevel(win))
     win:Show()
     if was then UI.Refresh() else opened() end
 end
@@ -1036,15 +1052,8 @@ local function onSkin(on, look)
     marble(prof)
 end
 
--- One of Glass UI's tenant calls, if this Glass UI has it. Raw reads only, so
--- nothing of Glass UI's runs here.
-local function suite(name)
-    local G = rawget(_G, "GlassUI")
-    local S = type(G) == "table" and rawget(G, "Suite")
-    if type(S) ~= "table" or rawget(S, "API") ~= 1 then return nil end
-    local fn = rawget(S, name)
-    return type(fn) == "function" and fn or nil
-end
+-- One of Glass UI's tenant calls, if this Glass UI has it (Glass.lua).
+local function suite(name) return GuildSpy.SuiteFn(name) end
 
 local function handOver()
     local skinTab, skinPanel = suite("SkinTab"), suite("SkinPanel")

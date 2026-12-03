@@ -112,7 +112,7 @@ do  -- With Glass UI: both tabs and the host handed over, once.
     UI.HideInGuild()
     WoW.slash("/gspy log")
     check(T.window():IsShown() and panel:GetParent() ~= UI.guildHost, "(the log in the standalone window)")
-    check(panel.bg:IsShown(), "the standalone window keeps the marble")
+    check(not panel.bg:IsShown() and T.window().pane:IsShown(), "the standalone window: its reading pane, no marble (#75)")
     T.window():Hide()
 
     -- Turned off while the log is open in the guild window.

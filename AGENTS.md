@@ -62,9 +62,13 @@ client finds it by name (the package check names it).
 - **`Compat.lua`**: `GuildSpy.API`, the only route to client APIs that moved or may be absent.
   **The only place that will know a guild tuple's positions.** Nothing is
   injected into `_G`.
-- **`Glass.lua`**: `GuildSpy.Glass = LibStub("LibGlass-1.0"):New()`, this addon's instance of the
-  embedded glass material (`Libs\LibGlass-1.0`, a `.pkgmeta` external, gitignored). Material changes
-  are LibGlass PRs. `Glass.MEDIA` is the library's, never our own art.
+- **`Glass.lua`**: `GuildSpy.Glass`, this addon's instance of the embedded glass material
+  (`Libs\LibGlass-1.0`, a `.pkgmeta` external, gitignored), built by `GuildSpy.GlassStart()` at
+  `ADDON_LOADED`, never at file scope. It follows Glass UI's suite theme when GuildSpy follows it
+  (`GlassUI.Suite.Theme`/`Report`, API 1 exactly, raw reads, each call under `pcall`; GlassUI
+  docs/SUITE.md), else builds the own look, **Pearl**, falling back to Clean (#75). A change in
+  Glass UI takes a `/reload`, and `GlassUIDB` is never read. Material changes are LibGlass PRs.
+  `Glass.MEDIA` is the library's, never our own art.
 - **Pure files** use **no WoW API**; tests load them with every global forbidden (`newPureEnv` in
   `tests/harness.lua`):
   - `Roster.lua`: `Roster.Apply(state, scan, now, opts)`, the diff. It updates one guild's saved
