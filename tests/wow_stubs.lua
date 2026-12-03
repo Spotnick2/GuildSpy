@@ -377,14 +377,28 @@ C_GuildInfo = {
     end,
 }
 -- WoW.guild.club = { { ClubMemberInfo fields }, ... } (memberId = its index).
+-- WoW.clubSecret = "list" | "member": in combat in an instance the client
+-- returns the member list, or a member's info, as a secret table (#121;
+-- Parse Partout measured it on 71139, its #46). A secret keeps its type, so
+-- this is a table marked secret (WoW.MarkSecret) that throws on any index or
+-- write, as the client's does. Lua 5.1's ipairs reads raw and can't be made to
+-- throw, so the secret list is empty: code that walks it anyway gets nothing.
+local function secretTable(label)
+    local function boom() error("secret value touched in Lua: " .. label, 2) end
+    return WoW.MarkSecret(setmetatable({}, { __index = boom, __newindex = boom }), label)
+end
 C_Club = {
     GetGuildClubId = function() return WoW.guild and WoW.guild.clubId end,
     GetClubMembers = function(clubId)
+        if WoW.clubSecret == "list" then return secretTable("club member list") end
         local ids = {}
         for i in ipairs(WoW.guild and WoW.guild.club or {}) do ids[i] = i end
         return ids
     end,
-    GetMemberInfo = function(clubId, memberId) return WoW.guild and WoW.guild.club and WoW.guild.club[memberId] end,
+    GetMemberInfo = function(clubId, memberId)
+        if WoW.clubSecret == "member" then return secretTable("club member info") end
+        return WoW.guild and WoW.guild.club and WoW.guild.club[memberId]
+    end,
 }
 -- Localized system strings: enUS, as read from the client (70338, the probe).
 ERR_GUILD_JOIN_S = "%s has joined the guild."

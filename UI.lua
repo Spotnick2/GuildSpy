@@ -644,6 +644,8 @@ UI.PROF_ART = {
 UI.PROF_COLS = { level = 8, class = 40, name = 62, zone = 214, rank = 344, note = 454 }
 
 local offline, pquery, collapsed = true, "", {}
+-- The last member list C_Club gave, kept while it can't be read (#121).
+local lastInfos
 
 function UI.ProfessionsEnabled()
     local s = GuildSpyDB and GuildSpyDB.settings
@@ -847,7 +849,11 @@ function UI.RefreshProfessions()
     if not prof or not prof:IsVisible() then return end
     if tipOwner then tipOwner = nil; GameTooltip:Hide() end
     local gs = current()
-    local groups = GuildSpy.Professions.Build(API.ClubMembers(), gs)
+    -- Unreadable now (a secret, in combat in an instance: #121): the last list
+    -- stands, so the panel doesn't empty through the fight.
+    local infos = API.ClubMembers()
+    if infos then lastInfos = infos end
+    local groups = GuildSpy.Professions.Build(lastInfos, gs)
     -- Each member's professions, for the tooltip.
     for _, g in ipairs(groups) do
         for _, m in ipairs(g.members) do m.professions = {} end
@@ -866,6 +872,7 @@ function UI.RefreshProfessions()
     prof.footer:SetText(n > 0 and (n .. (n == 1 and " member" or " members") .. " with a profession") or "")
     local why
     if not gs then why = "No guild seen yet."
+    elseif not lastInfos then why = "The guild's members can't be read during this fight."
     elseif #groups == 0 then why = "No professions known yet."
     elseif #prof.elements == 0 then why = pquery:match("%S") and "Nobody matches your search." or "Nobody online with a profession." end
     prof.empty:SetText(why or "")

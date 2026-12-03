@@ -131,9 +131,20 @@ do
     cf:UpdateCommunitiesTabs()
     check(ptab:IsShown() and ptab._points[1][2] == tab, "shown under the GuildSpy tab")
 
-    -- Opening it.
+    -- Opened in combat in an instance before any list was read (#121): the
+    -- member info is a secret table. No error, and a word instead of a list.
+    WoW.clubSecret = "member"
+    eq(GuildSpy.API.ClubMembers(), nil, "a secret member info: the club is unreadable (nil, not {})")
     ptab._scripts.OnClick(ptab)
     local prof = T.professions()
+    eq(#prof.elements, 0, "...the panel opens empty")
+    check(prof.empty:IsShown() and prof.empty:GetText():find("during this fight", 1, true),
+        "...saying the members can't be read now")
+    WoW.clubSecret = nil
+    tab._scripts.OnClick(tab)
+
+    -- Opening it.
+    ptab._scripts.OnClick(ptab)
     check(UI.guildHost:IsShown() and prof:IsShown() and prof:GetParent() == UI.guildHost, "the professions panel, in the guild window")
     check(ptab:GetChecked() and not tab:GetChecked() and not cf.RosterTab:GetChecked(), "...its tab checked, the others not")
     local els = prof.elements
@@ -170,6 +181,19 @@ do
     eq(#prof.elements, 5, "offline members hidden: Bo and Di go, Cy stays")
     prof.offline:SetChecked(true)
     prof.offline._scripts.OnClick(prof.offline)
+
+    -- A refresh in combat in an instance (#121): the member list, or a
+    -- member's info, is a secret table. No error, and the last list stays.
+    for _, kind in ipairs({ "list", "member" }) do
+        WoW.clubSecret = kind
+        eq(GuildSpy.API.ClubMembers(), nil, "a secret club " .. kind .. ": unreadable")
+        UI.RefreshProfessions()
+        eq(#prof.elements, 7, "...the panel keeps its last list (" .. kind .. ")")
+        check(not prof.empty:IsShown(), "...with no empty message (" .. kind .. ")")
+    end
+    WoW.clubSecret = nil
+    UI.RefreshProfessions()
+    eq(#prof.elements, 7, "readable again: the list, read afresh")
 
     -- Back to the log, and /gspy log from the Professions tab.
     tab._scripts.OnClick(tab)
