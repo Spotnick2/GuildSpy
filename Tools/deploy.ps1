@@ -12,9 +12,10 @@
 
     GuildSpyProbe (Tools\GuildSpyProbe) is a ForeverProbe module, never shipped:
     the guild API's shapes (/fp steps gs guild, was /gspy probe until #67) and
-    what GRM sends (#8, /fp steps gs grm). -Probe and -ProbeOnly deploy the
-    ForeverProbe checkout first ($env:FOREVERPROBE, else ..\ForeverProbe), then
-    the module.
+    what GRM sends (#8, /fp steps gs grm). -Probe and -ProbeOnly hand both to
+    the ForeverProbe checkout's deploy.ps1 -Module ($env:FOREVERPROBE, else
+    ..\ForeverProbe): the host, then the module, checked, linted and stamped
+    with the commit (## X-FP-Commit), or nothing at all when it refuses.
 
     Usage:
         pwsh Tools/deploy.ps1
@@ -41,20 +42,13 @@ function Deploy-Probe {
         Write-Error "ForeverProbe checkout not found at $ForeverProbe (clone github.com/Spotnick2/ForeverProbe there, or set `$env:FOREVERPROBE)"
         exit 1
     }
-    & pwsh -NoProfile -File (Join-Path $ForeverProbe "Tools\deploy.ps1") -AddOnsPath $AddOnsPath
-    if ($LASTEXITCODE -ne 0) { Write-Error "ForeverProbe deploy refused; GuildSpyProbe was not touched"; exit 1 }
-    $pdest = Join-Path $AddOnsPath "GuildSpyProbe"
-    Write-Host "Deploying GuildSpyProbe -> $pdest" -ForegroundColor Cyan
-    New-Item -ItemType Directory -Force -Path $pdest | Out-Null
-    $src = Get-ChildItem -LiteralPath (Join-Path $RepoRoot "Tools\GuildSpyProbe") -File
-    foreach ($f in $src) {
-        Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $pdest $f.Name) -Force
-        Write-Host "  $($f.Name)"
-    }
-    Get-ChildItem -LiteralPath $pdest -File | Where-Object { $src.Name -notcontains $_.Name } | ForEach-Object {
-        Write-Host "  removing stale $($_.Name)" -ForegroundColor DarkYellow
-        Remove-Item -LiteralPath $_.FullName -Force
-    }
+    # ForeverProbe's -Module (#118): the host, then the module after checking
+    # it (its TOC depends on ForeverProbe, every listed file is inside its
+    # folder, luac -p), with nothing copied when it refuses. It lints the
+    # module's globals, stamps the copy's TOC with the commit and the time, and
+    # removes files the module no longer lists.
+    & pwsh -NoProfile -File (Join-Path $ForeverProbe "Tools\deploy.ps1") -AddOnsPath $AddOnsPath -Module (Join-Path $RepoRoot "Tools\GuildSpyProbe")
+    if ($LASTEXITCODE -ne 0) { Write-Error "probe deploy refused (ForeverProbe and GuildSpyProbe untouched)"; exit 1 }
     Write-Host "Probe: /reload is enough, a brand-new addon folder included. Then /fp steps gs guild (or grm)" -ForegroundColor Green
 }
 if ($ProbeOnly) { Deploy-Probe; exit 0 }
