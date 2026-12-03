@@ -195,6 +195,29 @@ do
     UI.RefreshProfessions()
     eq(#prof.elements, 7, "readable again: the list, read afresh")
 
+    -- Another guild, first read during a fight (#122 review): the last list
+    -- was the first guild's, so it isn't shown under this one.
+    local G2 = { name = "Other Guild", realm = "Forever", myRank = 2, ranks = { "Guild Master", "Officer", "Member" },
+                 members = { m("Fizzle Sprocketwhistle", 2, "Player-1-00000001") },
+                 events = {}, eventNames = true, motd = "", canViewOfficerNote = false, clubId = 8,
+                 club = { info("Player-1-00000001", "Fizzle Sprocketwhistle", TAIL) } }
+    -- Secret from the start: the scans refresh the open panel too.
+    WoW.clubSecret = "member"
+    WoW.guild = G2
+    WoW.fire("PLAYER_GUILD_UPDATE")
+    WoW.fire("GUILD_ROSTER_UPDATE", false); WoW.advance(25)
+    eq(select(2, GuildSpy.Scanner.Current()), "Other Guild", "(now in another guild)")
+    UI.RefreshProfessions()
+    eq(#prof.elements, 0, "another guild, unreadable: the first guild's list isn't shown")
+    check(prof.empty:IsShown() and prof.empty:GetText():find("during this fight", 1, true),
+        "...the word instead")
+    WoW.clubSecret = nil
+    UI.RefreshProfessions()
+    eq(#prof.elements, 1, "readable: its own list (Tailoring)")
+    WoW.guild = G
+    WoW.fire("PLAYER_GUILD_UPDATE")
+    WoW.fire("GUILD_ROSTER_UPDATE", false); WoW.advance(25)
+
     -- Back to the log, and /gspy log from the Professions tab.
     tab._scripts.OnClick(tab)
     check(not prof:IsShown() and T.panel():IsShown() and tab:GetChecked() and not ptab:GetChecked(),

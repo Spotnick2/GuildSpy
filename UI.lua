@@ -644,8 +644,9 @@ UI.PROF_ART = {
 UI.PROF_COLS = { level = 8, class = 40, name = 62, zone = 214, rank = 344, note = 454 }
 
 local offline, pquery, collapsed = true, "", {}
--- The last member list C_Club gave, kept while it can't be read (#121).
-local lastInfos
+-- The last member list C_Club gave, and the guild it came from, kept while it
+-- can't be read (#121). Only that guild's panel uses it.
+local lastInfos, lastKey
 
 function UI.ProfessionsEnabled()
     local s = GuildSpyDB and GuildSpyDB.settings
@@ -848,11 +849,13 @@ end
 function UI.RefreshProfessions()
     if not prof or not prof:IsVisible() then return end
     if tipOwner then tipOwner = nil; GameTooltip:Hide() end
-    local gs = current()
+    local gs, key = current()
     -- Unreadable now (a secret, in combat in an instance: #121): the last list
-    -- stands, so the panel doesn't empty through the fight.
+    -- stands, so the panel doesn't empty through the fight. Never another
+    -- guild's: its names and notes would show under this one.
     local infos = API.ClubMembers()
-    if infos then lastInfos = infos end
+    if infos then lastInfos, lastKey = infos, key
+    elseif lastKey ~= key then lastInfos, lastKey = nil, nil end
     local groups = GuildSpy.Professions.Build(lastInfos, gs)
     -- Each member's professions, for the tooltip.
     for _, g in ipairs(groups) do
