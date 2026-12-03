@@ -81,35 +81,8 @@ function Methods.SetupMenu(w, fn) w._menu = fn end
 -- The clock and the drivers
 --------------------------------------------------------------------------------
 
--- WowTestKit #103: the calendar clock (time(), WoW.epoch) must move with
--- WoW.now at each timer's due time, and the kit has no calendar clock. Since
--- WowTestKit #86 the core runs each timer with GetTime() at its due time, but
--- time() would stay where the advance started: a scan stamps the wrong time,
--- and a system message falls outside the scan's interval and loses its
--- officer (test_scanner). So the clock still goes from one due time to the
--- next here, moving WoW.epoch with WoW.now, the core's WoW.advance(0) running
--- what is due at each. A 0-second ticker isn't a due time to step to: it
--- re-arms at the current time (WowTestKit #76), so the loop would never end.
--- The core fires it once in each advance(0).
-local kitAdvance = WoW.advance
-local function moveTo(at)
-    WoW.epoch = WoW.epoch + (at - WoW.now)
-    WoW.now = at
-    kitAdvance(0)
-end
-function WoW.advance(dt)
-    local target = WoW.now + dt
-    while true do
-        local due
-        for _, t in ipairs(WoW.timers) do
-            local at = t.at or t.s or 0
-            if not t.cancelled and not (t.every and t.every <= 0) and at <= target and (not due or at < due) then due = at end
-        end
-        if not due then break end
-        moveTo(math.max(due, WoW.now))
-    end
-    moveTo(target)
-end
+-- The calendar clock (time(), WoW.epoch) is the kit's since WowTestKit #103: the
+-- core moves WoW.epoch with WoW.now at each timer's due time.
 
 -- Runs a slash command as the chat box would, matching SLASH_<KEY><n> aliases.
 function WoW.slash(line)
@@ -261,8 +234,6 @@ Settings = {
     end,
 }
 
--- The calendar clock: WoW.epoch, moved by WoW.advance (above).
-function time(t) if t then return os.time(t) end return WoW.epoch end
 function GetMaxLevelForPlayerExpansion()
     if not WoW.capFns.expansion then error("not on this client") end
     WoW.capCalls = (WoW.capCalls or 0) + 1
