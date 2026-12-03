@@ -109,23 +109,44 @@ end
 -- The guild's members as C_Club sees them (measured on 70338, docs/FOREVER-PROBE.md
 -- section 9: guid, name, level, zone, memberNote, profession1ID/Name/Rank and
 -- the same for 2), offline ones included. Every call guarded; {} when the
--- client has no guild club. Each info gets gsOnline: its presence is Online,
--- Away or Busy, as Blizzard's member list counts online.
+-- client has no guild club. Each is a copy of the fields GuildSpy reads, plus
+-- gsOnline: its presence is Online, Away or Busy, as Blizzard's member list
+-- counts online.
+--
+-- nil when the club can't be read now (#121): in combat in an instance the
+-- member list, or a member's info, comes back a secret table (measured by
+-- Parse Partout on 71139, its #46). A secret keeps its type, so it is tested
+-- before any type(), ipairs, index or truth test, and a secret anywhere makes
+-- the whole list unreadable: the caller keeps the last one, rather than an
+-- empty or partial one.
+local CLUB_FIELDS = { "guid", "name", "level", "zone", "memberNote", "presence",
+                      "profession1ID", "profession1Name", "profession2ID", "profession2Name" }
 function API.ClubMembers()
     local club = rawget(_G, "C_Club")
     if type(club) ~= "table" then return {} end
     local cid = API.Pack(club.GetGuildClubId)
+    if API.IsSecret(cid[1]) then return nil end
     if not (cid.ok and cid[1]) then return {} end
     local ids = API.Pack(club.GetClubMembers, cid[1])
+    if API.IsSecret(ids[1]) then return nil end
     local enum = rawget(_G, "Enum")
     local P = type(enum) == "table" and type(enum.ClubMemberPresence) == "table" and enum.ClubMemberPresence or {}
     local online = { [P.Online or 1] = true, [P.Away or 4] = true, [P.Busy or 5] = true }
     local out = {}
     for _, id in ipairs(ids.ok and type(ids[1]) == "table" and ids[1] or {}) do
+        if API.IsSecret(id) then return nil end
         local info = API.Pack(club.GetMemberInfo, cid[1], id)
-        if info.ok and type(info[1]) == "table" then
-            info[1].gsOnline = online[info[1].presence] == true
-            out[#out + 1] = info[1]
+        local m = info[1]
+        if API.IsSecret(m) then return nil end
+        if info.ok and type(m) == "table" then
+            local copy = {}
+            for _, k in ipairs(CLUB_FIELDS) do
+                local v = m[k]
+                if API.IsSecret(v) then return nil end
+                copy[k] = v
+            end
+            copy.gsOnline = online[copy.presence] == true
+            out[#out + 1] = copy
         end
     end
     return out
@@ -163,7 +184,9 @@ local function isGuid(v) return type(v) == "string" and v:find("^Player%-") ~= n
 function API.GuildKey()
     if not IsInGuild() then return nil end
     local name = GetGuildInfo("player")
-    if type(name) ~= "string" or name == "" then return nil end
+    -- Unmeasured in combat in an instance, where C_Club goes secret (#121):
+    -- a secret name passes type() and throws on the comparison.
+    if API.IsSecret(name) or type(name) ~= "string" or name == "" then return nil end
     return name, name
 end
 
