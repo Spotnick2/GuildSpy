@@ -38,17 +38,32 @@ $ForeverProbe = if ($env:FOREVERPROBE) { $env:FOREVERPROBE } else { Join-Path (S
 function Deploy-Probe {
     # The host first: GuildSpyProbe has ## Dependencies: ForeverProbe, so
     # without it the client loads no GuildSpyProbe at all.
-    if (-not (Test-Path -LiteralPath (Join-Path $ForeverProbe "Tools\deploy.ps1"))) {
+    $fpDeploy = Join-Path $ForeverProbe "Tools\deploy.ps1"
+    if (-not (Test-Path -LiteralPath $fpDeploy)) {
         Write-Error "ForeverProbe checkout not found at $ForeverProbe (clone github.com/Spotnick2/ForeverProbe there, or set `$env:FOREVERPROBE)"
+        exit 1
+    }
+    # A checkout from before -Module (ForeverProbe#47) ignores the argument and
+    # succeeds, deploying the host but not GuildSpyProbe (#126 review): read
+    # its parameters first, without running it.
+    $fpParams = (Get-Command -Name $fpDeploy -ErrorAction SilentlyContinue).Parameters
+    if (-not ($fpParams -and $fpParams.ContainsKey("Module"))) {
+        Write-Error "the ForeverProbe checkout at $ForeverProbe predates deploy.ps1 -Module (ForeverProbe#47): pull it, then deploy again. Nothing was deployed."
         exit 1
     }
     # ForeverProbe's -Module (#118): the host, then the module after checking
     # it (its TOC depends on ForeverProbe, every listed file is inside its
-    # folder, luac -p), with nothing copied when it refuses. It lints the
-    # module's globals, stamps the copy's TOC with the commit and the time, and
-    # removes files the module no longer lists.
-    & pwsh -NoProfile -File (Join-Path $ForeverProbe "Tools\deploy.ps1") -AddOnsPath $AddOnsPath -Module (Join-Path $RepoRoot "Tools\GuildSpyProbe")
-    if ($LASTEXITCODE -ne 0) { Write-Error "probe deploy refused (ForeverProbe and GuildSpyProbe untouched)"; exit 1 }
+    # folder, luac -p), with nothing copied when those checks refuse. It lints
+    # the module's globals, stamps the copy's TOC with the commit and the time,
+    # and removes files the module no longer lists.
+    & pwsh -NoProfile -File $fpDeploy -AddOnsPath $AddOnsPath -Module (Join-Path $RepoRoot "Tools\GuildSpyProbe")
+    if ($LASTEXITCODE -ne 0) {
+        # Its checks run before any copy, but a copy can still fail after the
+        # host is written: the folders may be partly updated.
+        Write-Error ("the probe deploy failed: see ForeverProbe's error above. If it failed while copying, " +
+            "AddOns\ForeverProbe may be updated and AddOns\GuildSpyProbe partly copied: fix the cause and deploy again.")
+        exit 1
+    }
     Write-Host "Probe: /reload is enough, a brand-new addon folder included. Then /fp steps gs guild (or grm)" -ForegroundColor Green
 }
 if ($ProbeOnly) { Deploy-Probe; exit 0 }
