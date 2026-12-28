@@ -123,7 +123,7 @@ it). Two namespaces never alias each other.
 
 - **Embedded in GuildSpy's own `Libs\LibAccountSync-1.0`** (owner, 2026-10-12): no separate
   addon (no AltStableSyncLink-style plugin). A `.pkgmeta` external pinned `r5` with its ignore
-  list, gitignored like LibGlass, deployed by `..\LibAccountSync\Tools\deploy.ps1 -Addon GuildSpy`
+  list, gitignored like LibGlass, deployed by its own `Tools\deploy.ps1 -Addon GuildSpy`, at the pin,
   from `Tools/deploy.ps1`; its TOC line before our files; the tests answer `LibStub("LibAccountSync-1.0")`
   with a scripted fake that answers as the real `SendTo` does (1, 0 while not ready, nil when off),
   as AltStable's tests do; the real library is checked in game. One instance, tag `GuildSpy`, `messages = true` (else

@@ -4,11 +4,19 @@
     The repo keeps "## Version: @project-version@" for the packager; the deployed
     copy gets "dev". The repo copy is never modified.
 
-    The glass material is the embedded LibGlass-1.0. The packager fetches it
-    into Libs\LibGlass-1.0 (.pkgmeta externals); for a dev copy this script hands
-    that job to the LibGlass checkout's own deploy.ps1, which checks the checkout,
-    copies only the shipped files and prints its commit. The checkout is
-    $env:LIBGLASS, else ..\LibGlass.
+    The embedded libraries, LibGlass-1.0 (the glass material) and
+    LibAccountSync-1.0: the packager fetches them into Libs\ (.pkgmeta
+    externals); for a dev copy this script hands that job to each library
+    checkout's own deploy.ps1, which checks the checkout, copies only the shipped
+    files and prints its commit. Which checkouts (#131): each library at its
+    .pkgmeta pin, what the release ships. The shared Use-LibAt.ps1 -Pin -KeepSet
+    makes clean cached copies at the pins and prints their commits; with
+    -PassThru it sets nothing in the session. If a pin can't be resolved,
+    nothing is deployed. An $env:LIBGLASS or $env:LIBACCOUNTSYNC that is already
+    set wins over the pin, so Use-LibAt.ps1 -Lib LibGlass -PR <n> -Deploy deploys
+    that pull request. -SiblingLibs skips the pins, to try local library work: a
+    library whose variable isn't set is then the sibling checkout (..\LibGlass,
+    ..\LibAccountSync), on whatever branch it is.
 
     GuildSpyProbe (Tools\GuildSpyProbe) is a ForeverProbe module, never shipped:
     the guild API's shapes (/fp steps gs guild, was /gspy probe until #67) and
@@ -21,13 +29,15 @@
         pwsh Tools/deploy.ps1
         pwsh Tools/deploy.ps1 -Probe        # ...and GuildSpyProbe
         pwsh Tools/deploy.ps1 -ProbeOnly    # just GuildSpyProbe
+        pwsh Tools/deploy.ps1 -SiblingLibs  # with ..\LibGlass and ..\LibAccountSync as they are
         pwsh Tools/deploy.ps1 -AddOnsPath "D:\...\_forever_\Interface\AddOns"
 #>
 
 param(
     [string]$AddOnsPath = "C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns",
     [switch]$Probe,
-    [switch]$ProbeOnly
+    [switch]$ProbeOnly,
+    [switch]$SiblingLibs
 )
 
 $ErrorActionPreference = "Stop"
@@ -68,16 +78,60 @@ function Deploy-Probe {
 }
 if ($ProbeOnly) { Deploy-Probe; exit 0 }
 
-# A relative $env:LIBGLASS is from the repo root, as in the tests.
-$LibGlass = if ($env:LIBGLASS) { $env:LIBGLASS } else { Join-Path (Split-Path -Parent $RepoRoot) "LibGlass" }
-if (-not [System.IO.Path]::IsPathRooted($LibGlass)) { $LibGlass = Join-Path $RepoRoot $LibGlass }
-if (-not (Test-Path -LiteralPath (Join-Path $LibGlass "Tools\deploy.ps1"))) {
-    Write-Error "LibGlass checkout not found at $LibGlass (clone github.com/Spotnick2/LibGlass there, or set `$env:LIBGLASS)"
-    exit 1
+# The libraries: the variable Use-LibAt.ps1 sets for each, and the sibling
+# checkout's folder.
+$Libraries = @(
+    @{ Name = "LibGlass-1.0"; Var = "LIBGLASS"; Folder = "LibGlass" },
+    @{ Name = "LibAccountSync-1.0"; Var = "LIBACCOUNTSYNC"; Folder = "LibAccountSync" }
+)
+
+# Each library's checkout, all found before anything is copied. Without
+# -SiblingLibs, one whose variable isn't set must come back from Use-LibAt.ps1, or
+# the deploy stops here: never a silent sibling (#131).
+function Resolve-Libraries {
+    $pins = $null
+    $unset = @($Libraries | Where-Object { -not [Environment]::GetEnvironmentVariable($_.Var) })
+    if ($SiblingLibs) {
+        Write-Host "-SiblingLibs: not at the .pkgmeta pins" -ForegroundColor Yellow
+    } elseif ($unset) {
+        # The standard path first: the script's cache is beside the References it
+        # runs from, and a worktree's ..\References can be a junction.
+        $useLibAt = @("C:\Projects\WoW\References\Tools\Use-LibAt.ps1",
+            (Join-Path (Split-Path -Parent $RepoRoot) "References\Tools\Use-LibAt.ps1")) |
+            Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+        if (-not $useLibAt) {
+            throw "Use-LibAt.ps1 not found in C:\Projects\WoW\References or ..\References, so the libraries' pins can't be resolved; nothing was deployed (set $(($unset | ForEach-Object { $_.Var }) -join ' and '), or -SiblingLibs)"
+        }
+        Write-Host "Libraries at their .pkgmeta pins (-SiblingLibs for the sibling checkouts):" -ForegroundColor Cyan
+        try {
+            $global:LASTEXITCODE = 0
+            $pins = & $useLibAt -Repo $RepoRoot -Pin -KeepSet -PassThru |
+                Where-Object { $_ -is [Collections.IDictionary] } | Select-Object -Last 1
+            if ($LASTEXITCODE -ne 0) { $pins = $null }
+        } catch {
+            Write-Host $_.Exception.Message -ForegroundColor Red
+        }
+        $missing = @($unset | Where-Object { -not ($pins -and $pins[$_.Var]) } | ForEach-Object { $_.Name })
+        if ($missing) {
+            throw "the libraries' pins could not be resolved by $useLibAt (no $($missing -join ', ')); nothing was deployed (-SiblingLibs deploys the sibling checkouts)"
+        }
+    }
+    foreach ($lib in $Libraries) {
+        $set = [Environment]::GetEnvironmentVariable($lib.Var)
+        $lib.Root, $from = if ($set) { $set, "`$env:$($lib.Var) is set" }
+            elseif ($pins) { $pins[$lib.Var], $null }   # Use-LibAt.ps1 printed it
+            else { (Join-Path (Split-Path -Parent $RepoRoot) $lib.Folder), "the sibling checkout" }
+        # A relative path is from the repo root, as in the tests.
+        if (-not [System.IO.Path]::IsPathRooted($lib.Root)) { $lib.Root = Join-Path $RepoRoot $lib.Root }
+        if ($from) { Write-Host "  $($lib.Name): $($lib.Root) ($from)" -ForegroundColor Cyan }
+        if (-not (Test-Path -LiteralPath (Join-Path $lib.Root "Tools\deploy.ps1"))) {
+            throw "$($lib.Name) checkout not found at $($lib.Root); nothing was deployed"
+        }
+    }
 }
 
-# The tag .pkgmeta pins is what the packager will ship. A dev checkout elsewhere
-# is legitimate (trying a library change before a pin bump), but an in-game check
+# The tag .pkgmeta pins is what the packager will ship. Another checkout is
+# legitimate (trying a library change before a pin bump), but an in-game check
 # then tests something the release won't carry: say so. For each embedded library
 # (LibGlass, and LibAccountSync since #37), its own entry's pin, as
 # tests/fetch_libglass.sh reads it.
@@ -99,24 +153,16 @@ function Test-LibPin([string]$Name, [string]$Checkout) {
         Write-Host "this deploy tests a library the release won't ship." -ForegroundColor Yellow
     }
 }
-Test-LibPin "LibGlass-1.0" $LibGlass
 
-# The library first: its deploy checks the checkout and may refuse, and a refusal
-# must leave the deployed addon as it was (a new TOC naming a library that never
-# arrived would load no glass at all).
-& pwsh -NoProfile -File (Join-Path $LibGlass "Tools\deploy.ps1") -Addon GuildSpy -AddOnsPath $AddOnsPath
-if ($LASTEXITCODE -ne 0) { Write-Error "LibGlass deploy refused; GuildSpy was not touched"; exit 1 }
-
-# LibAccountSync-1.0 (#37), the same way, from $env:LIBACCOUNTSYNC, else ..\LibAccountSync.
-$LibAcct = if ($env:LIBACCOUNTSYNC) { $env:LIBACCOUNTSYNC } else { Join-Path (Split-Path -Parent $RepoRoot) "LibAccountSync" }
-if (-not [System.IO.Path]::IsPathRooted($LibAcct)) { $LibAcct = Join-Path $RepoRoot $LibAcct }
-if (-not (Test-Path -LiteralPath (Join-Path $LibAcct "Tools\deploy.ps1"))) {
-    Write-Error "LibAccountSync checkout not found at $LibAcct (clone github.com/Spotnick2/LibAccountSync there, or set `$env:LIBACCOUNTSYNC)"
-    exit 1
+# The libraries first: each one's deploy checks its checkout and may refuse, and a
+# refusal must leave the deployed addon's own files as they were (a new TOC naming
+# a library that never arrived would load no glass at all).
+Resolve-Libraries
+foreach ($lib in $Libraries) {
+    Test-LibPin $lib.Name $lib.Root
+    & pwsh -NoProfile -File (Join-Path $lib.Root "Tools\deploy.ps1") -Addon GuildSpy -AddOnsPath $AddOnsPath
+    if ($LASTEXITCODE -ne 0) { Write-Error "$($lib.Name) deploy refused; GuildSpy's own files were not touched"; exit 1 }
 }
-Test-LibPin "LibAccountSync-1.0" $LibAcct
-& pwsh -NoProfile -File (Join-Path $LibAcct "Tools\deploy.ps1") -Addon GuildSpy -AddOnsPath $AddOnsPath
-if ($LASTEXITCODE -ne 0) { Write-Error "LibAccountSync deploy refused; GuildSpy was not touched"; exit 1 }
 
 $dest = Join-Path $AddOnsPath "GuildSpy"
 Write-Host "Deploying GuildSpy -> $dest" -ForegroundColor Cyan
@@ -143,12 +189,11 @@ Get-ChildItem -LiteralPath $dest -File | Where-Object { $files -notcontains $_.N
 }
 
 # Libs: the vendored libraries, mirrored exactly, so a library dropped from
-# the repo doesn't linger where the client would still load it. Libs\LibGlass-1.0
-# is LibGlass's deploy's (above), never touched here.
+# the repo doesn't linger where the client would still load it. The embedded
+# libraries' folders are their own deploys' (above), never touched here.
 $libsSrc = Join-Path $RepoRoot "Libs"
 $libsDest = Join-Path $dest "Libs"
-$glassLib = "LibGlass-1.0"
-$externals = @($glassLib, "LibAccountSync-1.0")      # each deployed by its own script (above)
+$externals = @($Libraries | ForEach-Object { $_.Name })
 if (Test-Path -LiteralPath $libsDest) {
     Get-ChildItem -LiteralPath $libsDest | Where-Object { $externals -notcontains $_.Name } |
         ForEach-Object { Remove-Item -LiteralPath $_.FullName -Recurse -Force }
@@ -157,7 +202,7 @@ if (Test-Path -LiteralPath $libsSrc) {
     New-Item -ItemType Directory -Force -Path $libsDest | Out-Null
     $vendored = Get-ChildItem -LiteralPath $libsSrc | Where-Object { $externals -notcontains $_.Name }
     foreach ($lib in $vendored) { Copy-Item -LiteralPath $lib.FullName -Destination $libsDest -Recurse -Force }
-    Write-Host "  Libs\  ($(($vendored | Get-ChildItem -Recurse -File).Count) vendored files, and LibGlass-1.0)"
+    Write-Host "  Libs\  ($(($vendored | Get-ChildItem -Recurse -File).Count) vendored files, and $($externals -join ', '))"
 }
 
 # Every file the TOC lists must be in the deployed copy: a TOC entry in a folder

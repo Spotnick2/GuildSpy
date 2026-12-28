@@ -51,7 +51,7 @@ before touching an unfamiliar API.
 ## Layout
 
 TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` → `Libs\LibAccountSync-1.0\LibAccountSync-1.0.xml`
-(a `.pkgmeta` external like LibGlass, gitignored; deployed by `..\LibAccountSync\Tools\deploy.ps1`;
+(a `.pkgmeta` external like LibGlass, gitignored; deployed by its own `Tools\deploy.ps1`, at the pin;
 the tests answer `LibStub("LibAccountSync-1.0")` with a scripted fake) → the vendored `Libs\` (LibStub,
 CallbackHandler-1.0, LibDataBroker-1.1, LibDBIcon-1.0, copied from Gnomesweeper; the tests load
 recording fakes instead) → `Compat.lua` → `Glass.lua` → `Roster.lua` → `Patterns.lua` →
@@ -171,12 +171,15 @@ pwsh Tools/deploy.ps1
 pwsh Tools/deploy.ps1 -Probe        # ...and GuildSpyProbe, through ForeverProbe's deploy.ps1 -Module
                                     #    (checked, globals linted, TOC stamped with ## X-FP-Commit)
 pwsh Tools/deploy.ps1 -ProbeOnly    # just GuildSpyProbe
-pwsh Tools/deploy.ps1 -AddOnsPath "D:\...\_classic_beta_\Interface\AddOns"
+pwsh Tools/deploy.ps1 -SiblingLibs  # with ..\LibGlass and ..\LibAccountSync as they are, not the pins
+pwsh Tools/deploy.ps1 -AddOnsPath "D:\...\_forever_\Interface\AddOns"
 ```
 
-Deploys LibGlass from its checkout first (its own `Tools\deploy.ps1`), then the addon, with
-`@project-version@` rewritten to `dev` in the deployed copy only. **Never commit a literal version
-over that keyword.** In game: `/console scriptErrors 1`, then `/reload`. New files, new textures and
+Deploys LibGlass and LibAccountSync first, each at its `.pkgmeta` pin (#131): the shared
+`Use-LibAt.ps1` makes clean cached copies, and each library's own `Tools\deploy.ps1` copies it. If a pin
+can't be resolved, nothing is deployed. An `$env:LIBGLASS` or `$env:LIBACCOUNTSYNC` set on purpose wins
+over the pin; `-SiblingLibs` takes the sibling checkouts. Then the addon, with `@project-version@`
+rewritten to `dev` in the deployed copy only. **Never commit a literal version over that keyword.** In game: `/console scriptErrors 1`, then `/reload`. New files, new textures and
 TOC changes all load on a `/reload` (re-measured 2026-11-16, #97); a full client exit is for
 persistence tests only.
 
