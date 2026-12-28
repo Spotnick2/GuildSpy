@@ -497,20 +497,18 @@ GuildSpy.Scanner.Current = keepCurrent
 UI.Refresh()
 
 -- The time-scope dropdown: its radios, and Today.
-local radios = {}
-panel.scope._menu(panel.scope, { CreateRadio = function(_, label, isSel, setSel)
-    radios[#radios + 1] = { label = label, isSel = isSel, setSel = setSel }
-end })
-eq(#radios, 4, "the dropdown lists four scopes")
-check(radios[1].label == "All history" and radios[1].isSel(), "...All history selected")
+local scopes, scopeOn = WoW.choices(panel.scope)
+eq(#scopes, 4, "the dropdown lists four scopes")
+check(scopes[1] == "All history" and scopeOn == "All history", "...All history selected")
 local all = #panel.rows
 add({ kind = "JOIN", name = "Old Timer", guid = "Player-1-00000009", at = now - 40 * 86400 })
 UI.Refresh()
 eq(#panel.rows, all + 1, "(an entry 40 days old shows in All history)")
-radios[4].setSel()                                          -- Last 30 days
-check(radios[4].isSel() and not radios[1].isSel(), "Last 30 days selected")
+check(WoW.pick(panel.scope, scopes[4]), "(Last 30 days can be picked)")
+scopeOn = select(2, WoW.choices(panel.scope))
+check(scopeOn == scopes[4] and scopeOn ~= scopes[1], "Last 30 days selected")
 eq(#panel.rows, all, "...the old entry is out")
-radios[1].setSel()
+WoW.pick(panel.scope, scopes[1])
 win:Hide()
 
 -- #23: filter by rank, the member's rank now.
@@ -548,19 +546,17 @@ end
 
 -- The rank dropdown: All ranks, then the guild's ranks; it narrows the list.
 win:Show()
-local rradios = {}
-panel.rank._menu(panel.rank, { CreateRadio = function(_, label, isSel, setSel)
-    rradios[#rradios + 1] = { label = label, isSel = isSel, setSel = setSel }
-end })
-eq(#rradios, 1 + #gs.ranks, "the rank dropdown lists All ranks and every rank")
-check(rradios[1].label == "All ranks" and rradios[1].isSel(), "...All ranks selected")
-eq(rradios[2].label, gs.ranks[1], "...then the ranks in order")
+local ranks, rankOn = WoW.choices(panel.rank)
+eq(#ranks, 1 + #gs.ranks, "the rank dropdown lists All ranks and every rank")
+check(ranks[1] == "All ranks" and rankOn == "All ranks", "...All ranks selected")
+eq(table.concat(ranks, ", "), "All ranks, " .. table.concat(gs.ranks, ", "), "...then the ranks in order")
 local everything = #panel.rows
-rradios[5].setSel()                                          -- Member: Ann's and Fizzle's rank
-check(rradios[5].isSel() and T.rank() == "Member", "a rank selected")
+WoW.pick(panel.rank, "Member")                               -- Ann's and Fizzle's rank
+rankOn = select(2, WoW.choices(panel.rank))
+check(rankOn == "Member" and T.rank() == "Member", "a rank selected")
 check(#panel.rows > 0 and #panel.rows < everything, "...the list narrows to it")
 for _, r in ipairs(panel.rows) do check(r.kind ~= "MOTD", "...without guild-wide entries") end
-rradios[3].setSel()                                          -- Officer: nobody
+WoW.pick(panel.rank, "Officer")                              -- nobody
 check(panel.empty:IsShown() and panel.empty:GetText() == "No activity for Officer recorded yet.", "an empty rank says so")
 panel.pills[5]._scripts.OnClick(panel.pills[5])              -- Levels
 eq(panel.empty:GetText(), "No level changes for Officer recorded yet.", "...with the tab's words")

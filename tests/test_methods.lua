@@ -172,7 +172,6 @@ local recorded = Kit.checkMethods({ allow = {
     ["Frame:SetDataProvider"] = "ScrollBoxListMixin:SetDataProvider, a WowScrollBoxList's (Blizzard_SharedXML/Shared/Scroll/ScrollBox.lua:703, ScrollTemplates.xml:4)",
     ["Frame:GetDerivedScrollOffset"] = "ScrollBoxBaseMixin:GetDerivedScrollOffset (Blizzard_SharedXML/Shared/Scroll/ScrollBox.lua:395)",
     ["Frame:ScrollToOffset"] = "ScrollBoxBaseMixin:ScrollToOffset (Blizzard_SharedXML/Shared/Scroll/ScrollBox.lua:421)",
-    ["Button:SetupMenu"] = "DropdownButtonMixin:SetupMenu, a WowStyle1DropdownTemplate's (Blizzard_Menu/DropdownButton.lua:237)",
 } })
 check(recorded >= 100, "the exercise reached every window (" .. recorded .. " recorded)")
 done("test_methods")
