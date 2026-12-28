@@ -549,7 +549,7 @@ win:Show()
 local ranks, rankOn = WoW.choices(panel.rank)
 eq(#ranks, 1 + #gs.ranks, "the rank dropdown lists All ranks and every rank")
 check(ranks[1] == "All ranks" and rankOn == "All ranks", "...All ranks selected")
-eq(ranks[2], gs.ranks[1], "...then the ranks in order")
+eq(table.concat(ranks, ", "), "All ranks, " .. table.concat(gs.ranks, ", "), "...then the ranks in order")
 local everything = #panel.rows
 WoW.pick(panel.rank, "Member")                               -- Ann's and Fizzle's rank
 rankOn = select(2, WoW.choices(panel.rank))
