@@ -73,9 +73,6 @@ function Methods.ScrollToOffset(w, o)
     local extent = w._extent or 20
     w._offset = math.max(0, math.min(o, n * extent))
 end
--- A WowStyle1DropdownTemplate's menu (DropdownButtonMixin:SetupMenu): the
--- generator, run by a test with a fake root.
-function Methods.SetupMenu(w, fn) w._menu = fn end
 
 --------------------------------------------------------------------------------
 -- The clock and the drivers
